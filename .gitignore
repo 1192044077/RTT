@@ -1,0 +1,96 @@
+# ============================================================
+# Unity 生成目录（体积大、可随时重建，绝不入库）
+# ============================================================
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+/[Ee]xported[Oo]bj/
+
+# Addressables / StreamingAssets 自动生成物
+/[Aa]ssets/[Aa]ddressable[Aa]ssets[Dd]ata/*/*.bin*
+/[Aa]ssets/[Ss]treamingAssets/aa.meta
+/[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# ============================================================
+# 本地工具缓存（体积很大，非项目源码）
+# ============================================================
+/.codely-cli/
+/.workbuddy/
+/.vs/
+/.idea/
+/.gradle/
+/.consulo/
+
+# ============================================================
+# IDE / 系统生成文件（Unity 会自动重建）
+# ============================================================
+*.csproj
+*.sln
+*.unityproj
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ============================================================
+# 日志 / 临时 / 缓存
+# ============================================================
+*.log
+*.tmp
+*.bak
+*.cache
+*.swp
+sysinfo.txt
+crashlytics-build.properties
+
+# ============================================================
+# 大体积二进制文件（默认不入库）
+# 如果确实需要提交，用 git add -f <path> 强制添加
+# ============================================================
+*.zip
+*.7z
+*.rar
+*.tar
+*.gz
+*.tgz
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.psd
+*.ai
+*.blend
+*.blend1
+*.fbx
+*.ttf
+*.otf
+*.ttc
+*.unitypackage
+*.apk
+*.aab
+*.app
+*.exe
+
+# ============================================================
+# 注意：Assets 下的 .meta 必须保留，不要取消注释下面这行
+# ============================================================
+# !/[Aa]ssets/**/*.meta
