@@ -50,4 +50,26 @@ namespace RTT.Core.Events
             Position = position;
         }
     }
+
+    /// <summary>
+    /// 隐身相关状态变化：进入/离开草丛，或"是否处于草丛隐藏态"发生变化。
+    /// 表现层据此切换视觉效果，Phase 2 的视觉传感器据此做可见性判定。
+    /// </summary>
+    public readonly struct HeroStealthChangedEvent
+    {
+        public readonly HeroId Hero;
+
+        /// <summary>是否处于草丛区域内（与姿态无关）。</summary>
+        public readonly bool IsInBush;
+
+        /// <summary>是否真正隐身：位于草丛内且处于蹲伏。</summary>
+        public readonly bool IsHidden;
+
+        public HeroStealthChangedEvent(HeroId hero, bool isInBush, bool isHidden)
+        {
+            Hero = hero;
+            IsInBush = isInBush;
+            IsHidden = isHidden;
+        }
+    }
 }

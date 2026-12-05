@@ -36,6 +36,17 @@ namespace RTT.Data
         [Tooltip("转向角速度，度/秒。")]
         private float _turnAngularSpeed = 720f;
 
+        [Header("操控")]
+        [SerializeField]
+        [Min(0.05f)]
+        [Tooltip("双击判定的时间窗，秒。两次右键间隔小于该值且落点接近时触发冲刺。")]
+        private float _doubleClickWindow = 0.3f;
+
+        [SerializeField]
+        [Min(0.01f)]
+        [Tooltip("双击判定的落点位移容差，米。两次点击距离超过该值视为两次独立点击。")]
+        private float _doubleClickMaxDistance = 0.5f;
+
         [Header("噪音")]
         [SerializeField]
         [Min(0f)]
@@ -49,6 +60,8 @@ namespace RTT.Data
         public float CrouchSpeed => _crouchSpeed;
         public float SprintSpeed => _sprintSpeed;
         public float TurnAngularSpeed => _turnAngularSpeed;
+        public float DoubleClickWindow => _doubleClickWindow;
+        public float DoubleClickMaxDistance => _doubleClickMaxDistance;
         public float SprintNoiseRadius => _sprintNoiseRadius;
 
         /// <summary>Inspector 编辑时保证 crouch ≤ walk ≤ sprint，只修正不弹窗。</summary>
@@ -58,6 +71,8 @@ namespace RTT.Data
             _crouchSpeed = Mathf.Clamp(_crouchSpeed, 0f, _walkSpeed);
             _sprintSpeed = Mathf.Max(_walkSpeed, _sprintSpeed);
             _turnAngularSpeed = Mathf.Max(0f, _turnAngularSpeed);
+            _doubleClickWindow = Mathf.Max(0.05f, _doubleClickWindow);
+            _doubleClickMaxDistance = Mathf.Max(0.01f, _doubleClickMaxDistance);
             _sprintNoiseRadius = Mathf.Max(0f, _sprintNoiseRadius);
         }
     }

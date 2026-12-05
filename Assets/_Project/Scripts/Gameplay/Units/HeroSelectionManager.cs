@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using RTT.Core;
 using RTT.Core.Events;
 using RTT.Gameplay.Inputs;
@@ -39,6 +40,9 @@ namespace RTT.Gameplay.Units
 
         /// <summary>当前选中的英雄标识。</summary>
         public HeroId CurrentHeroId => _current != null ? _current.Id : default;
+
+        /// <summary>场景中登记的全部英雄（只读视图，供其他系统在初始化时建立缓存，不要修改）。</summary>
+        public IReadOnlyList<HeroUnit> Heroes => _heroes;
 
         private void Awake()
         {

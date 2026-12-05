@@ -25,6 +25,8 @@ namespace RTT.Gameplay.Inputs
         private int _selectSlot = -1;
         private bool _cyclePressed;
         private bool _primaryPressed;
+        private bool _secondaryPressed;
+        private bool _toggleStancePressed;
         private Ray _pointerRay;
         private bool _hasPointerRay;
 
@@ -45,6 +47,12 @@ namespace RTT.Gameplay.Inputs
 
         /// <summary>本帧是否按下鼠标左键。</summary>
         public bool PrimaryPressed => _primaryPressed;
+
+        /// <summary>本帧是否按下鼠标右键（下达指令）。</summary>
+        public bool SecondaryPressed => _secondaryPressed;
+
+        /// <summary>本帧是否按下 C（切换当前英雄的站立 / 蹲伏）。</summary>
+        public bool ToggleStancePressed => _toggleStancePressed;
 
         /// <summary>本帧烘焙好的鼠标射线；使用前先检查 <see cref="HasPointerRay"/>。</summary>
         public Ray PointerRay => _pointerRay;
@@ -112,6 +120,8 @@ namespace RTT.Gameplay.Inputs
 
             _cyclePressed = Input.GetKeyDown(KeyCode.Tab);
             _primaryPressed = Input.GetMouseButtonDown(0);
+            _secondaryPressed = Input.GetMouseButtonDown(1);
+            _toggleStancePressed = Input.GetKeyDown(KeyCode.C);
         }
 
         private void SamplePointer()
