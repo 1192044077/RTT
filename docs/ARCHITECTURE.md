@@ -34,6 +34,7 @@ Assets/_Project/
     ├── Data/             # ScriptableObject 类定义
     ├── Gameplay/
     │   ├── Camera/       # 俯视角 RTS 相机控制（平移/缩放/旋转）
+    │   ├── Input/        # 单点输入采样（键位映射唯一入口）
     │   ├── Units/        # 英雄基类、移动/蹲伏控制、技能组件、尸体交互
     │   ├── Commands/     # Command 接口、各类具体指令、ShadowModeManager
     │   └── Level/        # 关卡目标跟踪、撤离点判定、胜负流程

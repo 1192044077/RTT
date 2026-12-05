@@ -1,0 +1,207 @@
+using RTT.Core;
+using RTT.Core.Events;
+using RTT.Gameplay.Inputs;
+using UnityEngine;
+
+namespace RTT.Gameplay.Units
+{
+    /// <summary>
+    /// 双英雄选择器：唯一决定"当前操控哪个英雄"的地方。
+    /// <para>
+    /// 支持：数字键 1 / 2 精确选中、Tab 轮切、左键点击 Hero 层。
+    /// 点击落空（地面 / 空气 / 墙体）不做任何处理，保持当前选中——这是 Mimimi 式手感的关键。
+    /// </para>
+    /// <para>
+    /// 状态变化只通过 <see cref="EventBus"/> 广播 <see cref="HeroSwitchedEvent"/>，
+    /// 不直接操作材质、UI 或任何表现层组件。
+    /// </para>
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class HeroSelectionManager : MonoBehaviour
+    {
+        [Header("输入")]
+        [SerializeField]
+        [Tooltip("输入来源，留空时在 Awake 中从场景查找一次。")]
+        private PlayerInput _input;
+
+        [Header("英雄")]
+        [SerializeField]
+        [Tooltip("场景中的全部英雄，顺序不作要求（Tab 按此顺序轮切）。")]
+        private HeroUnit[] _heroes = new HeroUnit[HeroIds.Count];
+
+        private HeroUnit _current;
+
+        /// <summary>当前选中的英雄；Start 之前可能为空，配合 <see cref="HasSelection"/> 使用。</summary>
+        public HeroUnit CurrentHero => _current;
+
+        /// <summary>是否存在有效选中。</summary>
+        public bool HasSelection => _current != null;
+
+        /// <summary>当前选中的英雄标识。</summary>
+        public HeroId CurrentHeroId => _current != null ? _current.Id : default;
+
+        private void Awake()
+        {
+            if (_input == null) _input = FindObjectOfType<PlayerInput>();
+
+            if (!ValidateSetup())
+            {
+                enabled = false;
+            }
+        }
+
+        private void Start()
+        {
+            // 初始广播：Previous 与 Current 相同，语义是"初始化"而不是"切换"。
+            // 表现层在 OnEnable 订阅（早于 Start），没有这一条就得不到初始选中状态。
+            _current = _heroes[0];
+            EventBus.Publish(new HeroSwitchedEvent(_current.Id, _current.Id));
+            Debug.Log($"[HeroSelection] 初始选中：{_current.Id}");
+        }
+
+        private void Update()
+        {
+            HandleSlotKeys();
+            HandleCycle();
+            HandleClick();
+        }
+
+        /// <summary>数字键 1 / 2 直接映射到固定 HeroId，不受数组顺序影响。</summary>
+        private void HandleSlotKeys()
+        {
+            int slot = _input.SelectSlot;
+            if (slot < 0) return;
+
+            SelectById(slot == 0 ? HeroId.Blade : HeroId.Crow);
+        }
+
+        /// <summary>Tab 按数组顺序轮切。</summary>
+        private void HandleCycle()
+        {
+            if (!_input.CyclePressed) return;
+
+            int index = IndexOf(_current);
+            if (index < 0)
+            {
+                Select(_heroes[0]);
+                return;
+            }
+
+            Select(_heroes[(index + 1) % _heroes.Length]);
+        }
+
+        /// <summary>左键只在 Hero 层上判定；未命中直接返回，不清空当前选中。</summary>
+        private void HandleClick()
+        {
+            if (!_input.PrimaryPressed || !_input.HasPointerRay) return;
+
+            if (!Physics.Raycast(
+                    _input.PointerRay,
+                    out RaycastHit hit,
+                    float.PositiveInfinity,
+                    GameLayers.HeroMask,
+                    QueryTriggerInteraction.Ignore))
+            {
+                return;
+            }
+
+            // 与 Awake 缓存好的 Collider 做引用比对，避免在 Update 中调用 GetComponent。
+            for (int i = 0; i < _heroes.Length; i++)
+            {
+                HeroUnit hero = _heroes[i];
+                if (hero != null && hero.HitCollider == hit.collider)
+                {
+                    Select(hero);
+                    return;
+                }
+            }
+
+            // 命中了 Hero 层但不在英雄表里：视为无效点击，保持现状。
+        }
+
+        private void SelectById(HeroId id)
+        {
+            for (int i = 0; i < _heroes.Length; i++)
+            {
+                HeroUnit hero = _heroes[i];
+                if (hero != null && hero.Id == id)
+                {
+                    Select(hero);
+                    return;
+                }
+            }
+        }
+
+        private int IndexOf(HeroUnit hero)
+        {
+            if (hero == null) return -1;
+
+            for (int i = 0; i < _heroes.Length; i++)
+            {
+                if (_heroes[i] == hero) return i;
+            }
+            return -1;
+        }
+
+        private void Select(HeroUnit hero)
+        {
+            if (hero == null || hero == _current) return; // 重复选中：不广播、不打印
+
+            HeroId previous = _current != null ? _current.Id : hero.Id;
+            _current = hero;
+
+            EventBus.Publish(new HeroSwitchedEvent(previous, _current.Id));
+            Debug.Log($"[HeroSelection] 当前选中：{_current.Id}");
+        }
+
+        private bool ValidateSetup()
+        {
+            bool valid = true;
+
+            if (_input == null)
+            {
+                Debug.LogError("[HeroSelectionManager] 场景中缺少 PlayerInput，组件已禁用。", this);
+                valid = false;
+            }
+
+            if (_heroes == null || _heroes.Length != HeroIds.Count)
+            {
+                Debug.LogError($"[HeroSelectionManager] Heroes 数组长度必须是 {HeroIds.Count}。", this);
+                return false;
+            }
+
+            for (int i = 0; i < _heroes.Length; i++)
+            {
+                if (_heroes[i] == null)
+                {
+                    Debug.LogError($"[HeroSelectionManager] Heroes[{i}] 为空。", this);
+                    valid = false;
+                }
+                else if (_heroes[i].Config == null)
+                {
+                    Debug.LogError($"[HeroSelectionManager] Heroes[{i}] 未绑定 HeroConfigSO。", this);
+                    valid = false;
+                }
+            }
+
+            for (int i = 0; i < _heroes.Length; i++)
+            {
+                if (_heroes[i] == null || _heroes[i].Config == null) continue;
+
+                for (int j = i + 1; j < _heroes.Length; j++)
+                {
+                    if (_heroes[j] == null || _heroes[j].Config == null) continue;
+                    if (_heroes[i].Id == _heroes[j].Id)
+                    {
+                        Debug.LogError(
+                            $"[HeroSelectionManager] Heroes[{i}]({_heroes[i].name}) 与 Heroes[{j}]({_heroes[j].name}) 的 HeroId 都是 {_heroes[i].Id}，" +
+                            $"对应配置为 {_heroes[i].Config.name} / {_heroes[j].Config.name}。请检查 SO 顶部的 Id 字段是否漏改。", this);
+                        valid = false;
+                    }
+                }
+            }
+
+            return valid;
+        }
+    }
+}

@@ -36,6 +36,11 @@ namespace RTT.Data
         [Tooltip("进入关卡时的初始距离，OnValidate 会夹到 [minDistance, maxDistance]。")]
         private float _defaultDistance = 18f;
 
+        [SerializeField]
+        [Min(0.01f)]
+        [Tooltip("滚轮缩放到达目标距离所需的平滑时长，秒。0.01 约等于瞬时到位，0.2 以上会明显拖尾。")]
+        private float _zoomSmoothTime = 0.12f;
+
         [Header("旋转")]
         [SerializeField]
         [Min(0f)]
@@ -44,8 +49,8 @@ namespace RTT.Data
 
         [SerializeField]
         [Range(15f, 89f)]
-        [Tooltip("相机俯仰角，度。90 度为垂直俯视。")]
-        private float _pitchAngle = 55f;
+        [Tooltip("相机俯仰角，度。90 度为垂直俯视。注意：由 CameraRig 承担，子相机必须保持 identity 旋转。")]
+        private float _pitchAngle = 45f;
 
         [Header("地图边界（XZ 平面）")]
         [SerializeField]
@@ -61,6 +66,7 @@ namespace RTT.Data
         public float MinDistance => _minDistance;
         public float MaxDistance => _maxDistance;
         public float DefaultDistance => _defaultDistance;
+        public float ZoomSmoothTime => _zoomSmoothTime;
         public float RotateSpeed => _rotateSpeed;
         public float PitchAngle => _pitchAngle;
         public Vector2 BoundsMinXZ => _boundsMinXZ;
@@ -86,6 +92,7 @@ namespace RTT.Data
             _minDistance = Mathf.Max(0.01f, _minDistance);
             _maxDistance = Mathf.Max(_minDistance, _maxDistance);
             _defaultDistance = Mathf.Clamp(_defaultDistance, _minDistance, _maxDistance);
+            _zoomSmoothTime = Mathf.Max(0.01f, _zoomSmoothTime);
 
             _rotateSpeed = Mathf.Max(0f, _rotateSpeed);
             _pitchAngle = Mathf.Clamp(_pitchAngle, 15f, 89f);

@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ab183aef224ff2040aa88d310152580d, type: 3}
   m_Name: HeroConfig_Crow
   m_EditorClassIdentifier: 
-  _heroId: 0
-  _walkSpeed: 4
-  _crouchSpeed: 2.4
-  _sprintSpeed: 6.5
+  _heroId: 1
+  _walkSpeed: 3.6
+  _crouchSpeed: 2.2
+  _sprintSpeed: 6
   _turnAngularSpeed: 720
-  _sprintNoiseRadius: 6
+  _sprintNoiseRadius: 5.5
