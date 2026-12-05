@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 16161bd584aca7948bd023408370992a, type: 3}
+  m_Name: DefaultCameraConfig
+  m_EditorClassIdentifier: 
+  _panSpeed: 18
+  _zoomSensitivity: 2.5
+  _minDistance: 10
+  _maxDistance: 30
+  _defaultDistance: 18
+  _rotateSpeed: 90
+  _pitchAngle: 55
+  _boundsMinXZ: {x: -25, y: -25}
+  _boundsMaxXZ: {x: 25, y: 25}
