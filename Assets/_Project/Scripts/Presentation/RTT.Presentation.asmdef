@@ -4,7 +4,8 @@
     "references": [
         "RTT.Core",
         "RTT.Data",
-        "RTT.Gameplay"
+        "RTT.Gameplay",
+        "RTT.AI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
