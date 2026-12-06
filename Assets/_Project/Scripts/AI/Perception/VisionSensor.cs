@@ -59,7 +59,9 @@ namespace RTT.AI.Perception
         private int _guardId;
         private VisionRayFan _fan;
         private IStealthTarget _visibleTarget;
+        private ICorpseTarget _visibleCorpse;
         private float _awareness;
+        private float _awarenessFloor;
         private float _debugLogTimer;
         private bool _wasVisible;
 
@@ -75,6 +77,12 @@ namespace RTT.AI.Perception
         /// <summary>当前可见目标（最近的一个）；无目标时为 null。</summary>
         public IStealthTarget VisibleTarget => _visibleTarget;
 
+        /// <summary>视野内是否有未被藏匿、也未被调查过的尸体。</summary>
+        public bool HasVisibleCorpse => _visibleCorpse != null;
+
+        /// <summary>当前可见尸体（最近的一个）；无尸体时为 null。</summary>
+        public ICorpseTarget VisibleCorpse => _visibleCorpse;
+
         /// <summary>扇形采样缓存。表现层（Task 3）据此构建视野 Mesh。</summary>
         public VisionRayFan Fan => _fan;
 
@@ -84,6 +92,30 @@ namespace RTT.AI.Perception
 
         /// <summary>感知配置。</summary>
         public GuardPerceptionConfigSO Config => _config;
+
+        /// <summary>
+        /// 外部维持的警戒下限（0–100）。用于"没直接看见英雄、但确实在疑心"的场景
+        /// （例如发现尸体后前往查看），视野锥会保持黄色。传 0 解除。
+        /// <para>
+        /// 之所以做成下限而不是直接改值：调查结束后只要解除下限，警戒值就会按配置速率自然回落，
+        /// 不需要调用方记住原来的数值。
+        /// </para>
+        /// </summary>
+        public void SetAwarenessFloor(float floor)
+        {
+            float clamped = Mathf.Clamp(floor, 0f, GuardAwareness.Max);
+
+            if (Mathf.Approximately(_awarenessFloor, clamped)) return;
+
+            _awarenessFloor = clamped;
+
+            // 立即抬上来，不让表现层等下一帧才变黄。
+            if (_awareness >= _awarenessFloor) return;
+
+            float previous = _awareness;
+            _awareness = _awarenessFloor;
+            EventBus.Publish(new GuardAwarenessChangedEvent(_guardId, previous, _awareness));
+        }
 
         private void Awake()
         {
@@ -137,9 +169,65 @@ namespace RTT.AI.Perception
 
             _visibleTarget = nearest;
 
-            // 3) 推进警戒值并广播变化。
+            // 3) 尸体单独扫一遍：规则比英雄少两条（不蹲、不享受草丛掩护），不值得硬塞进上面的判定链。
+            _visibleCorpse = FindVisibleCorpse(eye, forward);
+
+            // 4) 推进警戒值并广播变化。尸体不涨警戒，只作为"去查看"的触发条件。
             UpdateAwareness(nearest != null, nearestVisibleDistance, deltaTime);
             LogStatusIfEnabled(nearest != null, nearestAnyDistance);
+        }
+
+        /// <summary>
+        /// 找最近的可发现尸体。判定链：距离 → 夹角 → 遮挡。
+        /// 已藏进草丛（IsHidden）或已被调查过（IsInvestigated）的尸体直接跳过。
+        /// </summary>
+        private ICorpseTarget FindVisibleCorpse(Vector3 eye, Vector3 forward)
+        {
+            int count = CorpseRegistry.Count;
+            if (count == 0) return null;
+
+            float cosHalfAngle = Mathf.Cos(_config.HalfFieldAngleDegrees * Mathf.Deg2Rad);
+            float maxSqrDistance = _config.DashedRange * _config.DashedRange;
+
+            ICorpseTarget nearest = null;
+            float nearestSqrDistance = float.PositiveInfinity;
+
+            for (int i = 0; i < count; i++)
+            {
+                ICorpseTarget corpse = CorpseRegistry.Get(i);
+                if (corpse == null || corpse.IsHidden || corpse.IsInvestigated) continue;
+
+                Vector3 offset = corpse.Position - eye;
+                Vector3 flatOffset = new Vector3(offset.x, 0f, offset.z);
+                float sqrDistance = flatOffset.sqrMagnitude;
+
+                if (sqrDistance > maxSqrDistance) continue;
+
+                if (sqrDistance > MinDirectionSqrMagnitude
+                    && Vector3.Dot(forward, flatOffset / Mathf.Sqrt(sqrDistance)) < cosHalfAngle)
+                {
+                    continue;
+                }
+
+                float rayDistance = offset.magnitude;
+                if (rayDistance > MinDirectionSqrMagnitude
+                    && Physics.Raycast(
+                        eye,
+                        offset / rayDistance,
+                        rayDistance,
+                        GameLayers.OccluderMask,
+                        QueryTriggerInteraction.Ignore))
+                {
+                    continue;
+                }
+
+                if (sqrDistance >= nearestSqrDistance) continue;
+
+                nearestSqrDistance = sqrDistance;
+                nearest = corpse;
+            }
+
+            return nearest;
         }
 
         /// <summary>采样数随配置变化时重建缓存。只在数值真的变了才分配。</summary>
@@ -220,6 +308,9 @@ namespace RTT.AI.Perception
             {
                 _awareness = Mathf.Max(0f, _awareness - _config.AwarenessDecayPerSecond * deltaTime);
             }
+
+            // 外部下限（调查尸体等）统一兜底：可见时也不低于它，避免"刚发现时颜色偏绿"再慢慢转黄。
+            if (_awareness < _awarenessFloor) _awareness = _awarenessFloor;
 
             if (_logAwareness && visible != _wasVisible)
             {

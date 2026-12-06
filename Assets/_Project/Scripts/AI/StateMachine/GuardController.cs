@@ -1,5 +1,6 @@
 using RTT.AI.Perception;
 using RTT.Core;
+using RTT.Core.Events;
 using RTT.Data;
 using UnityEngine;
 using UnityEngine.AI;
@@ -44,8 +45,15 @@ namespace RTT.AI.StateMachine
         private NavMeshAgent _agent;
         private VisionSensor _vision;
         private HearingSensor _hearing;
+        private CorpseInteractable _corpse;
         private GuardStateMachine _machine;
 
+        // 尸体发现等"不是由声音触发"的调查请求，由状态通过 Controller 传给 Suspicious。
+        private Vector3 _investigateRequestPoint;
+        private bool _hasInvestigateRequest;
+
+        private HeroId _killer;
+        private bool _isDead;
         private float _targetYaw;
         private float _alertCooldownUntil;
         private bool _warnedOffNavMesh;
@@ -80,6 +88,9 @@ namespace RTT.AI.StateMachine
         /// </summary>
         public bool CanEscalateToAlert => Time.time >= _alertCooldownUntil && Awareness >= GuardAwareness.Max;
 
+        /// <summary>是否已死亡。死后不再接受任何指令、也不再更新朝向。</summary>
+        public bool IsDead => _isDead;
+
         /// <summary>进入 Play 时的观察朝向（世界 Y 角）。站岗守卫回到 Patrol 时会转回这个方向。</summary>
         public float InitialYaw { get; private set; }
 
@@ -106,6 +117,7 @@ namespace RTT.AI.StateMachine
             _agent = GetComponent<NavMeshAgent>();
             _vision = GetComponent<VisionSensor>();
             _hearing = GetComponent<HearingSensor>();
+            _corpse = GetComponent<CorpseInteractable>();
 
             if (_config == null)
             {
@@ -131,6 +143,7 @@ namespace RTT.AI.StateMachine
             _machine.Register(GuardStateType.Patrol, new PatrolState());
             _machine.Register(GuardStateType.Suspicious, new SuspiciousState());
             _machine.Register(GuardStateType.Alert, new AlertState());
+            _machine.Register(GuardStateType.Dead, new DeadState());
 
             if (!IsReadyToMove)
             {
@@ -140,7 +153,7 @@ namespace RTT.AI.StateMachine
 
         private void OnEnable()
         {
-            if (_machine == null || _config == null) return;
+            if (_machine == null || _config == null || _isDead) return;
 
             _machine.Enter(GuardStateType.Patrol);
         }
@@ -155,7 +168,7 @@ namespace RTT.AI.StateMachine
 
         private void Update()
         {
-            if (_machine == null) return;
+            if (_machine == null || _isDead) return;
 
             _machine.Tick(Time.deltaTime);
 
@@ -236,6 +249,61 @@ namespace RTT.AI.StateMachine
         public void SuppressAlert(float seconds)
         {
             _alertCooldownUntil = Time.time + Mathf.Max(0f, seconds);
+        }
+
+        /// <summary>请求去某个点调查（尸体这类非声音来源）。由状态发起，Suspicious.Enter 消费一次。</summary>
+        public void RequestInvestigation(Vector3 point)
+        {
+            _investigateRequestPoint = point;
+            _hasInvestigateRequest = true;
+        }
+
+        /// <summary>取走调查请求；没有请求时返回 false，out 参数为 default。</summary>
+        public bool TryConsumeInvestigateRequest(out Vector3 point)
+        {
+            point = _investigateRequestPoint;
+
+            if (!_hasInvestigateRequest) return false;
+
+            _hasInvestigateRequest = false;
+            return true;
+        }
+
+        /// <summary>击杀该守卫。killer 为凶手英雄；调试 / 环境击杀可传 default。</summary>
+        public void Kill(HeroId killer)
+        {
+            if (_isDead || _machine == null) return;
+
+            _killer = killer;
+            _machine.ForceTransition(GuardStateType.Dead);
+        }
+
+        /// <summary>
+        /// 死亡的一次性收尾：停步、停用寻路与传感器、切到尸体层、倒地、登记尸体、广播击杀事件。
+        /// 只由 <see cref="DeadState.Enter"/> 调用，保证"死"这件事只做一遍。
+        /// </summary>
+        internal void ApplyDeath()
+        {
+            if (_isDead) return;
+            _isDead = true;
+
+            Stop();
+
+            // 停掉"看"与"听"：传感器禁用后不再采样，也不再接收声音事件。
+            if (_agent != null) _agent.enabled = false;
+            if (_vision != null) _vision.enabled = false;
+            if (_hearing != null) _hearing.enabled = false;
+
+            if (GameLayers.Corpse >= 0) gameObject.layer = GameLayers.Corpse;
+
+            // 白盒表现：绕本地 X 轴倒下 90°，保留当前朝向。等美术资源到位再换倒地动画。
+            transform.rotation = Quaternion.Euler(90f, transform.eulerAngles.y, 0f);
+
+            if (_corpse != null) _corpse.EnableCorpse();
+
+            EventBus.Publish(new GuardKilledEvent(GuardId, transform.position, _killer));
+
+            Debug.Log($"[Guard] 守卫 #{GuardId} 被击杀，已转为尸体（位置 {transform.position}）。");
         }
 
         /// <summary>朝世界某点转身（只取 XZ 方向）。</summary>

@@ -1,3 +1,4 @@
+using RTT.AI.Perception;
 using RTT.Core;
 using RTT.Data;
 using UnityEngine;
@@ -28,6 +29,7 @@ namespace RTT.AI.StateMachine
         // 配置缺失时的兜底值（正常情况走 GuardPerceptionConfigSO）。
         private const float FallbackLookSeconds = 3.5f;
         private const float FallbackLookSweepDegrees = 60f;
+        private const float FallbackCorpseAwareness = 50f;
 
         private enum Phase
         {
@@ -41,6 +43,9 @@ namespace RTT.AI.StateMachine
         private float _lookElapsed;
         private bool _hasPoint;
 
+        // 本次调查是否由"发现尸体"触发：决定要不要抬高警戒下限（视野锥变黄）。
+        private bool _corpseInvestigation;
+
         // 看到英雄就地停步盯着；目标丢失后再继续去调查点。
         private bool _watchingTarget;
         private bool _resumeMoving;
@@ -50,8 +55,20 @@ namespace RTT.AI.StateMachine
             _phase = Phase.Moving;
             _lookElapsed = 0f;
             _hasPoint = false;
+            _corpseInvestigation = false;
             _watchingTarget = false;
             _resumeMoving = false;
+
+            // 调查线索有两个来源：尸体发现等外部请求（经 Controller 传递），以及听觉传感器。
+            // 请求优先——它是刚刚发生的事件，声音可能是上一次的残留。
+            if (owner.TryConsumeInvestigateRequest(out Vector3 requested))
+            {
+                _corpseInvestigation = true;
+                RaiseAwarenessForCorpse(owner);
+
+                SetInvestigatePoint(owner, requested);
+                return;
+            }
 
             if (TryTakeSound(owner, out Vector3 point))
             {
@@ -68,8 +85,6 @@ namespace RTT.AI.StateMachine
             // 警戒满值优先升级，调查动作随时可被打断。
             if (owner.CanEscalateToAlert) return GuardStateType.Alert;
 
-            if (!_hasPoint) return GuardStateType.Patrol;
-
             // 途中看到英雄：就地停步盯着（朝向由 Controller 的 FaceVisibleTarget 覆盖）。
             // 目标丢失后继续走向调查点，张望计时也照原样接着走。
             if (IsWatchingTarget(owner))
@@ -83,6 +98,16 @@ namespace RTT.AI.StateMachine
                 ResumeFromTarget(owner);
                 return GuardStateType.Suspicious;
             }
+
+            // 途中发现未被查看的尸体：优先于任何声音线索，直接改道去尸体处（并抬警戒变黄）。
+            // 已调查过的尸体不会出现在 HasVisibleCorpse 里，所以不会每帧重复改道。
+            if (owner.Vision != null && owner.Vision.HasVisibleCorpse)
+            {
+                SwitchToCorpse(owner, owner.Vision.VisibleCorpse);
+                return GuardStateType.Suspicious;
+            }
+
+            if (!_hasPoint) return GuardStateType.Patrol;
 
             // 途中又听到声音：换成新声源，重新出发（旧调查点作废）。
             if (TryTakeSound(owner, out Vector3 freshPoint))
@@ -98,7 +123,40 @@ namespace RTT.AI.StateMachine
 
         public void Exit(GuardController owner)
         {
+            // 解除下限，警戒值按配置速率自然回落，视野锥由黄渐回绿。
+            if (_corpseInvestigation)
+            {
+                _corpseInvestigation = false;
+
+                if (owner.Vision != null) owner.Vision.SetAwarenessFloor(0f);
+            }
+
             owner.Stop();
+        }
+
+        /// <summary>改道调查尸体：标记已发现、抬警戒下限（视野变黄）、把调查点换成尸体位置。</summary>
+        private void SwitchToCorpse(GuardController owner, ICorpseTarget corpse)
+        {
+            corpse.MarkInvestigated();
+
+            _corpseInvestigation = true;
+            RaiseAwarenessForCorpse(owner);
+
+            SetInvestigatePoint(owner, corpse.Position);
+        }
+
+        /// <summary>
+        /// 发现尸体时把警戒抬到配置水平并维持：视野锥变黄，且整个查看过程都保持在疑心状态。
+        /// 用"下限"而不是直接加值，调查结束解除后就能自然衰减，不需要记住原值。
+        /// </summary>
+        private static void RaiseAwarenessForCorpse(GuardController owner)
+        {
+            if (owner.Vision == null) return;
+
+            GuardPerceptionConfigSO config = owner.Perception;
+            float awareness = config != null ? config.CorpseAwareness : FallbackCorpseAwareness;
+
+            owner.Vision.SetAwarenessFloor(awareness);
         }
 
         private GuardStateType TickMoving(GuardController owner)

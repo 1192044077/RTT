@@ -88,6 +88,11 @@ namespace RTT.Data
         [Tooltip("左右张望的摆幅（半角，度）。以到达调查点时的朝向为中心来回摆动。")]
         private float _investigateLookSweepDegrees = 60f;
 
+        [SerializeField]
+        [Range(0f, 99f)]
+        [Tooltip("发现尸体并前往查看时，警戒值被抬到并维持在这个水平（0–100）。视野锥会随之变黄，表示守卫处于疑心状态；调查结束自动恢复衰减。")]
+        private float _corpseAwareness = 50f;
+
         public float FieldAngleDegrees => _fieldAngle;
 
         /// <summary>单侧视野角，度。扇形判定与射线采样都使用半角。</summary>
@@ -114,6 +119,9 @@ namespace RTT.Data
         /// <summary>左右张望的半摆幅（度）。</summary>
         public float InvestigateLookSweepDegrees => _investigateLookSweepDegrees;
 
+        /// <summary>发现尸体后维持的警戒值（0–100），决定视野锥的黄色深浅。</summary>
+        public float CorpseAwareness => _corpseAwareness;
+
         /// <summary>Inspector 编辑时夹取非法组合，只修正不弹窗，避免打断调参节奏。</summary>
         private void OnValidate()
         {
@@ -136,6 +144,7 @@ namespace RTT.Data
             _alertStandDownAwareness = Mathf.Clamp(_alertStandDownAwareness, 0f, GuardAwareness.Max - 1f);
             _investigateLookSeconds = Mathf.Clamp(_investigateLookSeconds, 1f, 10f);
             _investigateLookSweepDegrees = Mathf.Clamp(_investigateLookSweepDegrees, 10f, 120f);
+            _corpseAwareness = Mathf.Clamp(_corpseAwareness, 0f, GuardAwareness.Max - 1f);
         }
     }
 }

@@ -25,3 +25,4 @@ MonoBehaviour:
   _alertStandDownAwareness: 25
   _investigateLookSeconds: 3.5
   _investigateLookSweepDegrees: 60
+  _corpseAwareness: 50

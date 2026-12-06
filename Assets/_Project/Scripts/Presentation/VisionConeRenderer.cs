@@ -50,6 +50,7 @@ namespace RTT.Presentation
         private Vector3[] _vertices;
         private int[] _triangles;
         private int _sampleCount = -1;
+        private bool _coneHidden;
 
         private void Awake()
         {
@@ -88,6 +89,16 @@ namespace RTT.Presentation
 
         private void Update()
         {
+            // 传感器被禁用（守卫死亡）时立刻收掉锥体。不走事件：需要匹配 GuardId 且要防重入，
+            // 而"传感器还开着吗"本身就是最直接的判据。
+            if (_sensor == null || !_sensor.isActiveAndEnabled)
+            {
+                HideCone();
+                return;
+            }
+
+            ShowCone();
+
             VisionRayFan fan = _sensor.Fan;
             GuardPerceptionConfigSO config = _sensor.Config;
 
@@ -122,6 +133,24 @@ namespace RTT.Presentation
             _material.SetVector(EyePositionId, eye);
             _material.SetFloat(SolidRangeId, config.SolidRange);
             _material.SetFloat(DashedRangeId, config.DashedRange);
+        }
+
+        /// <summary>隐藏锥体（守卫死亡时调用）。用 bool 防重复写，避免每帧无意义地改 renderer.enabled。</summary>
+        private void HideCone()
+        {
+            if (_coneHidden) return;
+
+            _coneHidden = true;
+            if (_meshRenderer != null) _meshRenderer.enabled = false;
+        }
+
+        /// <summary>恢复显示锥体。与 <see cref="HideCone"/> 成对，只在状态真的变化时写一次。</summary>
+        private void ShowCone()
+        {
+            if (!_coneHidden) return;
+
+            _coneHidden = false;
+            if (_meshRenderer != null) _meshRenderer.enabled = true;
         }
 
         /// <summary>按采样数重建顶点 / 索引缓冲。只有初始化与配置变更时会分配。</summary>

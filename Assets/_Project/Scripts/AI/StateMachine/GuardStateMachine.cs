@@ -66,6 +66,17 @@ namespace RTT.AI.StateMachine
             _active = false;
         }
 
+        /// <summary>
+        /// 外部强制切换。死亡这类"不是状态自己返回"的流转走这里，
+        /// 但仍复用同一条 Exit → Enter 路径与事件广播，行为与其他切换一致。
+        /// </summary>
+        public void ForceTransition(GuardStateType nextType)
+        {
+            if (!_active || nextType == _currentType) return;
+
+            TransitionTo(nextType, publishEvent: true);
+        }
+
         /// <summary>每帧推进当前状态；状态返回不同类型时才执行切换。</summary>
         public void Tick(float deltaTime)
         {

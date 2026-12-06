@@ -1,3 +1,4 @@
+using RTT.AI.Perception;
 using RTT.Core;
 using UnityEngine;
 
@@ -105,9 +106,6 @@ namespace RTT.AI.StateMachine
             // 任意存活状态都先看这一条：警戒满值当场升级为 Alert，不再等当前动作走完。
             if (owner.CanEscalateToAlert) return GuardStateType.Alert;
 
-            // 听到动静：去现场看看。线索由 Suspicious.Enter 消费，这里只做"该切了"的判定。
-            if (owner.Hearing != null && owner.Hearing.HasHeardSound) return GuardStateType.Suspicious;
-
             // 看到英雄：就地停步盯着（朝向由 Controller 的 FaceVisibleTarget 覆盖成"以他为中心"）。
             // 目标一丢失就恢复原动作，巡逻与盯人互不留残状态。
             if (IsWatchingTarget(owner))
@@ -121,6 +119,21 @@ namespace RTT.AI.StateMachine
                 ResumeFromTarget(owner);
                 return GuardStateType.Patrol;
             }
+
+            // 看见尸体：优先于听觉线索。尸体是"证据"，比一声来路不明的动静更该先去确认。
+            // 标记为已发现，避免查完回来又触发一次、在尸体与路线之间无限往返。
+            if (owner.Vision != null && owner.Vision.HasVisibleCorpse)
+            {
+                ICorpseTarget corpse = owner.Vision.VisibleCorpse;
+
+                corpse.MarkInvestigated();
+                owner.RequestInvestigation(corpse.Position);
+
+                return GuardStateType.Suspicious;
+            }
+
+            // 听到动静：去现场看看。线索由 Suspicious.Enter 消费，这里只做"该切了"的判定。
+            if (owner.Hearing != null && owner.Hearing.HasHeardSound) return GuardStateType.Suspicious;
 
             int count = owner.WaypointCount;
 
