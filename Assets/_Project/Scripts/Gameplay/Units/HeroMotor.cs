@@ -198,12 +198,16 @@ namespace RTT.Gameplay.Units
         }
 
         /// <summary>
-        /// 预留：冲刺脚步噪音广播点。Phase 2 听觉系统接入时在此
-        /// <c>EventBus.Publish(new SoundEmittedEvent(transform.position, _hero.Config.SprintNoiseRadius, SoundType.Footstep))</c>。
-        /// 本期刻意不发布任何事件——监听方（听觉传感器）尚不存在。
+        /// 冲刺脚步噪音广播点。半径来自 <see cref="HeroConfigSO.SprintNoiseRadius"/>，
+        /// 由听觉传感器（AI/Perception/HearingSensor）消费。
+        /// 只在冲刺起步时发一次，不是每帧——换目移动不重复发声。
         /// </summary>
         private void EmitSprintNoise()
         {
+            EventBus.Publish(new SoundEmittedEvent(
+                transform.position,
+                _hero.Config.SprintNoiseRadius,
+                SoundType.Footstep));
         }
 
         private void OnDrawGizmosSelected()
