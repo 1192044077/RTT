@@ -6,6 +6,7 @@
         "RTT.Data",
         "RTT.Gameplay",
         "RTT.Presentation",
+        "RTT.AI",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime"
     ],
