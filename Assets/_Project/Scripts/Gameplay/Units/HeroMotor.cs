@@ -144,7 +144,7 @@ namespace RTT.Gameplay.Units
             EventBus.Publish(new StanceChangedEvent(_hero.Id, previous, stance));
         }
 
-        /// <summary>是否已抵达目标点：路径算完、位置够近、且已基本停稳。</summary>
+        /// <summary>是否已抵达目标点：路径算完、XZ 距离够近、且已基本停稳。</summary>
         public bool HasArrived(Vector3 destination)
         {
             if (_agent.pathPending) return false;
@@ -152,15 +152,39 @@ namespace RTT.Gameplay.Units
             // 容差必须把 stoppingDistance 算进去：agent 本来就会停在离目标 stoppingDistance 处，
             // 只用固定小容差会导致"永远判定不到达"，指令永不结束。
             float arriveDistance = _agent.stoppingDistance + ArrivePositionEpsilon;
-            if ((transform.position - destination).sqrMagnitude > arriveDistance * arriveDistance)
-            {
-                return false;
-            }
+            Vector3 offset = transform.position - destination;
+
+            // 只比较 XZ：胶囊体枢轴偏差与斜坡起伏都会带来 Y 差，但它不代表"没走到"。
+            if (offset.x * offset.x + offset.z * offset.z > arriveDistance * arriveDistance) return false;
+
+            // 高度差单独用胶囊高度做宽松容差：跨台阶、上下坡时 Y 差通常在半身高以内。
+            if (Mathf.Abs(offset.y) > Mathf.Max(_agent.height, 1f)) return false;
 
             if (_agent.hasPath && _agent.remainingDistance > _agent.stoppingDistance + ArrivePositionEpsilon)
             {
                 return false;
             }
+
+            return _agent.velocity.sqrMagnitude <= ArriveVelocityEpsilon;
+        }
+
+        /// <summary>
+        /// 路径算完但只到得了部分（PathPartial）或完全无效（PathInvalid），且 agent 已经停稳
+        /// ——目标点落在 NavMesh 孤岛或不可达区域。
+        /// <para>
+        /// 供 <see cref="RTT.Gameplay.Commands.MoveCommand"/> 及时以 Failed 收尾，
+        /// 避免右键点到孤立区域后指令永远停在 Running。
+        /// </para>
+        /// <para>
+        /// 必须先排除 isStopped：我们主动 <see cref="Stop"/> 之后 agent 本来就静止、路径也不完整，
+        /// 那种情况不能算"不可达"。pathPending 同样要排除，否则会在寻路尚未算完时误判。
+        /// </para>
+        /// </summary>
+        public bool IsPathUnreachable()
+        {
+            if (!IsAgentOnNavMesh()) return false;
+            if (_agent.pathPending || _agent.isStopped) return false;
+            if (_agent.pathStatus == NavMeshPathStatus.PathComplete) return false;
 
             return _agent.velocity.sqrMagnitude <= ArriveVelocityEpsilon;
         }
@@ -175,8 +199,8 @@ namespace RTT.Gameplay.Units
 
         /// <summary>
         /// 预留：冲刺脚步噪音广播点。Phase 2 听觉系统接入时在此
-        /// <c>EventBus.Publish(new NoiseEvent(transform.position, _hero.Config.SprintNoiseRadius, NoiseType.Footstep))</c>。
-        /// 本期刻意不定义 NoiseEvent、也不发布任何事件——那属于 Phase 2 的感知系统范围。
+        /// <c>EventBus.Publish(new SoundEmittedEvent(transform.position, _hero.Config.SprintNoiseRadius, SoundType.Footstep))</c>。
+        /// 本期刻意不发布任何事件——监听方（听觉传感器）尚不存在。
         /// </summary>
         private void EmitSprintNoise()
         {

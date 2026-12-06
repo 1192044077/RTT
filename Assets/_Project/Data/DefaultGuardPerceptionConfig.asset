@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4850564918030e1486127f4df5c0340a, type: 3}
+  m_Name: DefaultGuardPerceptionConfig
+  m_EditorClassIdentifier: 
+  _fieldAngle: 70
+  _solidRange: 7
+  _dashedRange: 14
+  _raySampleCount: 36
+  _awarenessGainPerSecond: 60
+  _awarenessDecayPerSecond: 20
+  _awarenessFarGainMultiplier: 0.35
+  _bushPointBlankRange: 1.5
+  _hearingPathLengthMultiplier: 1.3
+  _aimWindupSeconds: 0.65

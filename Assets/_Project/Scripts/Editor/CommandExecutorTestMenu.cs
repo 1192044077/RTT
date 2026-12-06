@@ -57,8 +57,8 @@ namespace RTT.EditorTools
     }
 
     /// <summary>
-    /// 仅存在于 Assembly-CSharp-Editor 的假指令：不做任何实际行为，只按计时器返回终态，
-    /// 并在 Execute / Tick 终态 / Cancel 三处打日志，便于核对执行器的清理是否成对。
+    /// 仅存在于 Editor 程序集的假指令：不做任何实际行为，只按计时器返回终态，
+    /// 并在 Execute / Tick 终态 / Cancel 三处打日志，便于核对"正常终态不调 Cancel、仅中断才 Cancel"。
     /// </summary>
     internal sealed class TestCommand : ICommand
     {
@@ -98,11 +98,13 @@ namespace RTT.EditorTools
 
         public void Cancel()
         {
-            // 幂等：执行器在终态与替换两条路径都会调用它。
+            // 幂等：组件禁用与场景卸载可能连续触发。
             if (_cancelled) return;
             _cancelled = true;
 
-            Debug.Log("[TestCommand] Cancel()：清理完成。若此行出现在 Tick 终态之后，说明执行器对成功/失败也做了统一清理。");
+            // 走到这里说明是"被主动中断"（被替换 / 禁用 / 手动取消）。
+            // 若 Tick 已返回 Succeeded / Failed 却仍打印此行，说明执行器的终止语义又被写宽了。
+            Debug.Log("[TestCommand] Cancel()：被主动中断，清理完成。");
         }
     }
 }

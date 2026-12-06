@@ -155,8 +155,8 @@ namespace RTT.Gameplay.Cameras
             float directionX = sinYaw * z + cosYaw * x;
             float directionZ = cosYaw * z - sinYaw * x;
 
-            // 拉远时视野更大，平移也应更快；以最近距离为 1 倍基准。
-            float speed = _config.PanSpeed * (_currentDistance / _config.MinDistance);
+            // 拉远时视野更大，平移也应更快；以**默认视距**为 1 倍基准，开局手感即等于配置值。
+            float speed = _config.PanSpeed * (_currentDistance / _config.DefaultDistance);
             float step = speed * deltaTime;
 
             Vector3 nextPosition = transform.position;

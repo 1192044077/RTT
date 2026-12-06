@@ -12,8 +12,9 @@ namespace RTT.Gameplay.Commands
     /// 校验未通过时不打断在途指令，避免无效操作让英雄原地罚站。
     /// </para>
     /// <para>
-    /// 所有终止路径（Tick 返回终态 / 被替换 / 组件禁用）都收敛到同一处清理逻辑，
-    /// 保证不会出现"某条路径忘了 Cancel"的残留状态。
+    /// 终止语义：Tick 返回 Succeeded / Failed 时，收尾由指令自己在返回前完成，执行器不再调 Cancel；
+    /// 只有"主动中断"（被替换、组件禁用、玩家取消）才会调用 <see cref="ICommand.Cancel"/>。
+    /// 这样接口就不会同时承载"正常收尾"与"打断清理"两种含义，Phase 3 的技能指令不必猜自己为何被调。
     /// </para>
     /// </summary>
     [DisallowMultipleComponent]
@@ -108,8 +109,12 @@ namespace RTT.Gameplay.Commands
         }
 
         /// <summary>
-        /// 唯一的终止出口：先置空再 Cancel（防止清理回调里重入下达新指令造成字段被覆盖），
+        /// 唯一的终止出口：先置空再处理（防止清理回调里重入下达新指令造成字段被覆盖），
         /// 最后广播成对的 Finished 事件。
+        /// <para>
+        /// 只有 Cancelled 才调用 <see cref="ICommand.Cancel"/>；Succeeded / Failed 的收尾
+        /// 已由指令在 Tick 里完成，此处重复调用会让"打断"与"完成"两种语义混在一起。
+        /// </para>
         /// </summary>
         private void FinishCommand(CommandStatus status)
         {
@@ -119,7 +124,7 @@ namespace RTT.Gameplay.Commands
             _current = null;
             _status = status;
 
-            finished.Cancel();
+            if (status == CommandStatus.Cancelled) finished.Cancel();
 
             EventBus.Publish(new CommandFinishedEvent(_hero.Id, status, transform.position));
         }

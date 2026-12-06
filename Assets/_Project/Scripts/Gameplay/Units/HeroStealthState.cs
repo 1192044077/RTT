@@ -1,5 +1,6 @@
 using RTT.Core;
 using RTT.Core.Events;
+using RTT.Core.Perception;
 using UnityEngine;
 
 namespace RTT.Gameplay.Units
@@ -13,11 +14,17 @@ namespace RTT.Gameplay.Units
     /// <para>
     /// 状态真实变化时广播 <see cref="HeroStealthChangedEvent"/>；销毁期静默复位，不投事件。
     /// </para>
+    /// <para>
+    /// 同时充当感知层的观察目标（<see cref="IStealthTarget"/>）：存活期间自动注册到
+    /// <see cref="StealthTargetRegistry"/>，AI 不必认识 HeroUnit，也不必每帧 Find。
+    /// </para>
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(HeroUnit), typeof(HeroMotor), typeof(Rigidbody))]
-    public sealed class HeroStealthState : MonoBehaviour
+    public sealed class HeroStealthState : MonoBehaviour, IStealthTarget
     {
+        // 视线采样高度（米，相对脚底）：取胸口而非脚底，否则"蹲在半身掩体后"会被误判为完全暴露。
+        private const float FocusHeight = 1f;
         [SerializeField]
         [Tooltip("所属英雄，留空时从同物体获取。")]
         private HeroUnit _hero;
@@ -42,6 +49,12 @@ namespace RTT.Gameplay.Units
 
         /// <summary>英雄标识。</summary>
         public HeroId Id => _hero != null ? _hero.Id : default;
+
+        /// <summary>视线采样点：胸口高度。感知层用它做遮挡与夹角判定。</summary>
+        public Vector3 FocusPosition => transform.position + Vector3.up * FocusHeight;
+
+        /// <summary>是否蹲伏。姿态真值在 <see cref="HeroMotor"/>，这里只做转发。</summary>
+        public bool IsCrouching => _motor != null && _motor.Stance == StanceType.Crouching;
 
         private void Awake()
         {
@@ -70,10 +83,12 @@ namespace RTT.Gameplay.Units
         private void OnEnable()
         {
             _stanceSubscription = EventBus.Subscribe<StanceChangedEvent>(OnStanceChanged);
+            StealthTargetRegistry.Register(this);
         }
 
         private void OnDisable()
         {
+            StealthTargetRegistry.Unregister(this);
             _stanceSubscription.Dispose();
 
             // 销毁期静默复位：不广播事件，避免投给同样正在销毁的监听者。

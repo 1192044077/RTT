@@ -59,6 +59,9 @@ namespace RTT.Presentation
         private float _targetAlpha = 1f;
         private float _alpha = 1f;
 
+        // 材质当前是否处于透明模式。显形时用它避免每帧重复切关键字。
+        private bool _isTransparent;
+
         // 用于跳过"状态已稳定"的帧，避免每帧都写材质与 Transform。
         private float _appliedCrouch = -1f;
         private float _appliedAlpha = -1f;
@@ -105,11 +108,14 @@ namespace RTT.Presentation
             RestoreVisual();
         }
 
-        /// <summary>即使组件从未被禁用过，也保证订阅被完整解除。</summary>
+        /// <summary>即使组件从未被禁用过，也保证订阅被完整解除，并回收运行时实例化的材质。</summary>
         private void OnDestroy()
         {
             _stanceSubscription.Dispose();
             _stealthSubscription.Dispose();
+
+            // renderer.material 是运行时克隆出来的实例，不销毁会随每次进出关卡累积。
+            if (_material != null) Destroy(_material);
         }
 
         private void Update()
@@ -119,6 +125,17 @@ namespace RTT.Presentation
             // 指数插值：与帧率无关，比 Lerp(current, target, k * dt) 更稳定。
             _crouchBlend = Mathf.Lerp(_crouchBlend, _targetCrouch, 1f - Mathf.Exp(-_crouchSpeed * deltaTime));
             _alpha = Mathf.Lerp(_alpha, _targetAlpha, 1f - Mathf.Exp(-_alphaSpeed * deltaTime));
+
+            // 显形淡入完全结束后才切回 Opaque：提前切会让半透明像素被当成不透明绘制，
+            // 淡入过程直接不可见（也正是"离开草丛时透明度突变"的原因）。
+            if (_isTransparent && _targetAlpha >= 0.999f && _alpha >= 0.999f)
+            {
+                _isTransparent = false;
+                WhiteBoxVisuals.SetTransparent(_material, false);
+
+                // 强制再写一次颜色：alpha 必须真正落到材质上，否则残留在 0.999 附近。
+                _appliedAlpha = -1f;
+            }
 
             if (Mathf.Abs(_crouchBlend - _appliedCrouch) <= 0.001f
                 && Mathf.Abs(_alpha - _appliedAlpha) <= 0.001f)
@@ -142,8 +159,13 @@ namespace RTT.Presentation
 
             _targetAlpha = evt.IsHidden ? _hiddenAlpha : 1f;
 
-            // 透明模式只在状态边沿切换一次，不是每帧改材质关键字。
-            WhiteBoxVisuals.SetTransparent(_material, evt.IsHidden);
+            // 进入隐身必须立刻切透明，否则在不透明材质上改 alpha 不会生效。
+            if (!evt.IsHidden) return; // 显形不急：等 Update 里的淡入结束再切回 Opaque
+
+            if (_isTransparent) return;
+
+            _isTransparent = true;
+            WhiteBoxVisuals.SetTransparent(_material, true);
         }
 
         private void ApplyVisual()
@@ -166,6 +188,7 @@ namespace RTT.Presentation
             if (_material == null) return;
 
             WhiteBoxVisuals.SetTransparent(_material, false);
+            _isTransparent = false;
 
             Color color = _baseColor;
             color.a = 1f;

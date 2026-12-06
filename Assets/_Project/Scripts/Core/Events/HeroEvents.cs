@@ -72,4 +72,25 @@ namespace RTT.Core.Events
             IsHidden = isHidden;
         }
     }
+
+    /// <summary>
+    /// 英雄被守卫击杀。关卡失败的触发点，同时也用于中断未完成的指令与影子队列。
+    /// </summary>
+    public readonly struct HeroKilledEvent
+    {
+        public readonly HeroId Hero;
+
+        /// <summary>死亡位置。</summary>
+        public readonly Vector3 Position;
+
+        /// <summary>开枪的守卫 ID；无明确凶手时为 <see cref="GuardIds.None"/>。</summary>
+        public readonly int KillerGuardId;
+
+        public HeroKilledEvent(HeroId hero, Vector3 position, int killerGuardId)
+        {
+            Hero = hero;
+            Position = position;
+            KillerGuardId = killerGuardId;
+        }
+    }
 }

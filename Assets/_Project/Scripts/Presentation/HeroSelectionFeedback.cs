@@ -38,6 +38,7 @@ namespace RTT.Presentation
         private HeroUnit[] _heroes;
         private GameObject _ring;
         private Transform _ringTransform;
+        private Material _material;
         private HeroUnit _currentHero;
         private bool _warnedMissingHero;
 
@@ -46,10 +47,11 @@ namespace RTT.Presentation
             // 一次性查找：把 HeroId 映射到场景中的英雄，之后不再搜索。
             _heroes = FindObjectsOfType<HeroUnit>();
 
-            Material material = WhiteBoxVisuals.CreateTransparentMaterial(_color);
-            if (material == null) return;
+            // 必须留字段持有：材质是运行时 new 出来的，不缓存就无从销毁。
+            _material = WhiteBoxVisuals.CreateTransparentMaterial(_color);
+            if (_material == null) return;
 
-            _ring = WhiteBoxVisuals.CreateDisc("SelectionRing", _diameter, _thickness, material);
+            _ring = WhiteBoxVisuals.CreateDisc("SelectionRing", _diameter, _thickness, _material);
             _ringTransform = _ring.transform;
             _ring.SetActive(false);
         }
@@ -64,10 +66,14 @@ namespace RTT.Presentation
             _selectionSubscription.Dispose();
         }
 
-        /// <summary>即使组件从未被禁用过，也保证订阅被完整解除。</summary>
+        /// <summary>即使组件从未被禁用过，也保证订阅被完整解除；同时回收运行时创建的光环与材质。</summary>
         private void OnDestroy()
         {
             _selectionSubscription.Dispose();
+
+            // 光环是本脚本 CreatePrimitive 出来的，材质是 new Material，两者都不归场景管理，必须自己收。
+            if (_ring != null) Destroy(_ring);
+            if (_material != null) Destroy(_material);
         }
 
         private void LateUpdate()

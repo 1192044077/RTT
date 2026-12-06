@@ -10,10 +10,11 @@ namespace RTT.Gameplay.Commands
     /// 1. <see cref="CanExecute"/> 只做校验，不得产生副作用。
     /// 2. <see cref="Execute"/> 由执行器在通过校验后调用一次。
     /// 3. <see cref="Tick"/> 每帧调用，返回 <see cref="CommandStatus.Running"/> 表示未结束；
-    ///    返回 Succeeded / Failed / Cancelled 表示终态，执行器随后会调用一次 <see cref="Cancel"/>。
-    ///    不得返回 Idle（会被视为"未结束"）。
-    /// 4. <see cref="Cancel"/> 的语义是「终止并统一清理」，成功、失败、被替换都会走到这里，
-    ///    因此**必须幂等**，且不得假设自己是被中断的一方。
+    ///    返回 Succeeded / Failed 前**必须由实现方自行完成收尾**（停止寻路、复位状态），
+    ///    执行器不会替它调用 <see cref="Cancel"/>。不得返回 Idle（会被视为"未结束"）。
+    /// 4. <see cref="Cancel"/> 只表示「被主动中断」：被新指令替换、组件禁用、玩家取消。
+    ///    正常终态不会走到这里，因此实现方不必在 Cancel 里做"成功后的善后"。
+    ///    仍需幂等：组件禁用与场景卸载可能连续触发。
     /// </para>
     /// </summary>
     public interface ICommand
@@ -33,7 +34,10 @@ namespace RTT.Gameplay.Commands
         /// <summary>推进一帧，返回当前状态。</summary>
         CommandStatus Tick(float deltaTime);
 
-        /// <summary>终止并清理（幂等）：停止寻路、复位动画状态、清空临时引用。</summary>
+        /// <summary>
+        /// 被主动中断时调用（幂等）：停止寻路、复位动画状态、清空临时引用。
+        /// 正常走到 Succeeded / Failed 时不会调用，收尾请在 <see cref="Tick"/> 返回终态前自行完成。
+        /// </summary>
         void Cancel();
     }
 }

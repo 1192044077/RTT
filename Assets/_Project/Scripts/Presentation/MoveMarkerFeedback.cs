@@ -60,10 +60,14 @@ namespace RTT.Presentation
             _commandSubscription.Dispose();
         }
 
-        /// <summary>即使组件从未被禁用过，也保证订阅被完整解除。</summary>
+        /// <summary>即使组件从未被禁用过，也保证订阅被完整解除；同时回收运行时创建的标记与材质。</summary>
         private void OnDestroy()
         {
             _commandSubscription.Dispose();
+
+            // 标记是 CreatePrimitive 出来的、材质是 new Material，都不归场景管理，必须自己收。
+            if (_marker != null) Destroy(_marker);
+            if (_material != null) Destroy(_material);
         }
 
         private void Update()

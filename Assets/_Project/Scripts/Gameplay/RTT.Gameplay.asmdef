@@ -1,0 +1,17 @@
+{
+    "name": "RTT.Gameplay",
+    "rootNamespace": "RTT.Gameplay",
+    "references": [
+        "RTT.Core",
+        "RTT.Data"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

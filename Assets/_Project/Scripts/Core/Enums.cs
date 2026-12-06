@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace RTT.Core
 {
     /// <summary>
@@ -42,6 +44,38 @@ namespace RTT.Core
         Cancelled = 4,
     }
 
+    /// <summary>
+    /// 守卫 AI 状态。规格严格限定为这 4 态，不额外扩展：
+    /// 站岗与巡逻同属 Patrol，区别只在是否有路点列表。
+    /// </summary>
+    public enum GuardStateType : byte
+    {
+        /// <summary>巡逻 / 站岗：按路点循环，或在配置朝向处驻守。</summary>
+        Patrol = 0,
+
+        /// <summary>怀疑 / 调查：听到声音或发现未藏匿的尸体，前往调查点。</summary>
+        Suspicious = 1,
+
+        /// <summary>警戒 / 击杀：已锁定英雄，前摇结束后开火。</summary>
+        Alert = 2,
+
+        /// <summary>死亡：停止 AI 与寻路，转为可交互尸体。</summary>
+        Dead = 3,
+    }
+
+    /// <summary>声音事件类型（对应规格 2.2 的脚步 / 石子 / 枪声）。</summary>
+    public enum SoundType : byte
+    {
+        /// <summary>脚步：英雄冲刺时产生。</summary>
+        Footstep = 0,
+
+        /// <summary>石子：鸦投掷的落点声，用于引诱。</summary>
+        StoneThrow = 1,
+
+        /// <summary>枪声：守卫开火。</summary>
+        Gunshot = 2,
+    }
+
     /// <summary>枚举辅助。</summary>
     public static class CoreEnumExtensions
     {
@@ -59,5 +93,29 @@ namespace RTT.Core
     {
         /// <summary>英雄总数，可直接用于构建定长数组。</summary>
         public const int Count = 2;
+    }
+
+    /// <summary>
+    /// 守卫相关的固定常量。
+    /// 守卫数量由关卡决定、不是固定值，因此标识用 <see cref="int"/> 而非枚举，
+    /// 由 GuardIdentity 在 Awake 时分配唯一 ID；这里只提供"无 ID"的哨兵值。
+    /// </summary>
+    public static class GuardIds
+    {
+        /// <summary>无效 / 未分配 ID。用于事件中"没有击杀者"等语义。</summary>
+        public const int None = -1;
+    }
+
+    /// <summary>
+    /// 警戒值量程与换算。0–100 与"满值即 Alert"是规格固定规则，不属于可调玩法参数，
+    /// 因此不放进 ScriptableObject；SO 只存增长 / 衰减速率。
+    /// </summary>
+    public static class GuardAwareness
+    {
+        /// <summary>警戒值上限；达到即进入 Alert。</summary>
+        public const float Max = 100f;
+
+        /// <summary>把 0–100 的警戒值换算成 0–1，供表现层填涨条与配色。</summary>
+        public static float Normalize(float awareness) => Mathf.Clamp01(awareness / Max);
     }
 }

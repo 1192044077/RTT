@@ -1,0 +1,18 @@
+{
+    "name": "RTT.Presentation",
+    "rootNamespace": "RTT.Presentation",
+    "references": [
+        "RTT.Core",
+        "RTT.Data",
+        "RTT.Gameplay"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

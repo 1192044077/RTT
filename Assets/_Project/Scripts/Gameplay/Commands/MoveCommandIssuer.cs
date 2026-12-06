@@ -14,7 +14,7 @@ namespace RTT.Gameplay.Commands
     /// 交给当前选中英雄的 <see cref="CommandExecutor"/>。具体怎么走由指令与移动组件负责。
     /// </para>
     /// <para>
-    /// 双击判定：两次右键间隔在时间窗内且落点足够近，则本次为冲刺。
+    /// 双击判定：两次右键间隔在时间窗内、落点足够近，且**作用于同一个英雄**，则本次为冲刺。
     /// 时间使用 unscaledTime，避免慢动作时手感被拖慢。
     /// </para>
     /// </summary>
@@ -47,6 +47,9 @@ namespace RTT.Gameplay.Commands
         private Binding[] _bindings;
         private float _lastClickTime = float.NegativeInfinity;
         private Vector3 _lastClickPosition;
+
+        // 上一次点击归属的英雄：没有它，切换角色后第一次右键会被上一次点击"带"成冲刺。
+        private HeroId _lastClickHero;
 
         // 一次性告警开关：这几种失败在正常情况下每帧都会发生，不设标记会刷屏。
         private bool _warnedNoGroundHit;
@@ -153,11 +156,13 @@ namespace RTT.Gameplay.Commands
             float now = Time.unscaledTime;
             float distanceSquared = (navHit.position - _lastClickPosition).sqrMagnitude;
 
-            bool isDoubleClick = now - _lastClickTime <= config.DoubleClickWindow
+            bool isDoubleClick = _lastClickHero == binding.Motor.Id
+                                 && now - _lastClickTime <= config.DoubleClickWindow
                                  && distanceSquared <= config.DoubleClickMaxDistance * config.DoubleClickMaxDistance;
 
             _lastClickTime = now;
             _lastClickPosition = navHit.position;
+            _lastClickHero = binding.Motor.Id;
 
             binding.Executor.TryIssue(new MoveCommand(binding.Motor, navHit.position, isDoubleClick));
         }

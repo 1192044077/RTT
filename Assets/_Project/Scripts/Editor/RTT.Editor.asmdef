@@ -1,0 +1,21 @@
+{
+    "name": "RTT.Editor",
+    "rootNamespace": "RTT.EditorTools",
+    "references": [
+        "RTT.Core",
+        "RTT.Data",
+        "RTT.Gameplay",
+        "RTT.Presentation"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
