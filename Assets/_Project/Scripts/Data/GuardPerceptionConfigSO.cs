@@ -1,3 +1,4 @@
+using RTT.Core;
 using UnityEngine;
 
 namespace RTT.Data
@@ -71,6 +72,22 @@ namespace RTT.Data
         [Tooltip("进入 Alert 后、开火前的瞄准前摇，秒。设计目标区间 0.5–0.8s：足够玩家看到红感叹号并做出反应，又不至于拖沓。")]
         private float _aimWindupSeconds = 0.65f;
 
+        [SerializeField]
+        [Range(0f, 99f)]
+        [Tooltip("Alert 丢失目标后，警戒值衰减到该值才退出警戒。若用「丢失即退出」，退出瞬间警戒仍是 100，Patrol 下一帧又会升回 Alert，两个状态会互相踢。")]
+        private float _alertStandDownAwareness = 25f;
+
+        [Header("调查（Suspicious）")]
+        [SerializeField]
+        [Range(1f, 10f)]
+        [Tooltip("到达调查点后左右张望的总时长，秒。规格 3–4s；期间没有发现就返回巡逻。")]
+        private float _investigateLookSeconds = 3.5f;
+
+        [SerializeField]
+        [Range(10f, 120f)]
+        [Tooltip("左右张望的摆幅（半角，度）。以到达调查点时的朝向为中心来回摆动。")]
+        private float _investigateLookSweepDegrees = 60f;
+
         public float FieldAngleDegrees => _fieldAngle;
 
         /// <summary>单侧视野角，度。扇形判定与射线采样都使用半角。</summary>
@@ -87,6 +104,15 @@ namespace RTT.Data
         public float BushPointBlankRange => _bushPointBlankRange;
         public float HearingPathLengthMultiplier => _hearingPathLengthMultiplier;
         public float AimWindupSeconds => _aimWindupSeconds;
+
+        /// <summary>Alert 丢失目标后，警戒衰减到该值才退出警戒。</summary>
+        public float AlertStandDownAwareness => _alertStandDownAwareness;
+
+        /// <summary>调查点左右张望的总时长（秒）。</summary>
+        public float InvestigateLookSeconds => _investigateLookSeconds;
+
+        /// <summary>左右张望的半摆幅（度）。</summary>
+        public float InvestigateLookSweepDegrees => _investigateLookSweepDegrees;
 
         /// <summary>Inspector 编辑时夹取非法组合，只修正不弹窗，避免打断调参节奏。</summary>
         private void OnValidate()
@@ -106,6 +132,10 @@ namespace RTT.Data
 
             _hearingPathLengthMultiplier = Mathf.Max(1f, _hearingPathLengthMultiplier);
             _aimWindupSeconds = Mathf.Clamp(_aimWindupSeconds, 0.1f, 2f);
+
+            _alertStandDownAwareness = Mathf.Clamp(_alertStandDownAwareness, 0f, GuardAwareness.Max - 1f);
+            _investigateLookSeconds = Mathf.Clamp(_investigateLookSeconds, 1f, 10f);
+            _investigateLookSweepDegrees = Mathf.Clamp(_investigateLookSweepDegrees, 10f, 120f);
         }
     }
 }

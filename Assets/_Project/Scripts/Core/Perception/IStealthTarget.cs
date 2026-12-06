@@ -13,6 +13,12 @@ namespace RTT.Core.Perception
     public interface IStealthTarget
     {
         /// <summary>
+        /// 目标所属英雄。事件需要身份归因时使用（例如 <c>HeroKilledEvent</c> 要写明是谁被击杀）。
+        /// 感知判定本身不依赖它，所以放在接口尾部、只在需要的地方读取。
+        /// </summary>
+        HeroId Id { get; }
+
+        /// <summary>
         /// 视线检测的采样点（胸口高度，不是脚底）。
         /// 用脚底点会让"半身掩体后"这类情况判定失真，用头顶点又会让掩体显得过矮。
         /// </summary>

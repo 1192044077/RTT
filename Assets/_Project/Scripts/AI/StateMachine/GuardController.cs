@@ -26,6 +26,11 @@ namespace RTT.AI.StateMachine
         private const float ArriveVelocityEpsilon = 0.01f;
         private const float DirectionSqrEpsilon = 1e-4f;
 
+        // 停滞判定：持续这么久没有靠近目标，就认为被别的 agent 顶住了。
+        // 平方距离缩小 4%（约等于距离缩短 2%）视作"确实在靠近"，用来重置计时。
+        private const float StallSeconds = 0.8f;
+        private const float StallProgressRatio = 0.96f;
+
         [Header("配置")]
         [SerializeField]
         [Tooltip("移动 / 转向 / 到达判定参数，必填。")]
@@ -42,7 +47,13 @@ namespace RTT.AI.StateMachine
         private GuardStateMachine _machine;
 
         private float _targetYaw;
+        private float _alertCooldownUntil;
         private bool _warnedOffNavMesh;
+
+        // 停滞监视：当前目标点 + "已经多久没有更靠近它了"。
+        private Vector3 _moveDestination;
+        private float _stallTimer;
+        private float _stallReferenceSqrDistance;
 
         /// <summary>NavMesh 移动组件。</summary>
         public NavMeshAgent Agent => _agent;
@@ -56,8 +67,24 @@ namespace RTT.AI.StateMachine
         /// <summary>移动 / 转向配置。</summary>
         public GuardConfigSO Config => _config;
 
+        /// <summary>感知与战斗配置：优先取视觉传感器的，其次听觉传感器。都缺失时为 null。</summary>
+        public GuardPerceptionConfigSO Perception =>
+            _vision != null ? _vision.Config : (_hearing != null ? _hearing.Config : null);
+
+        /// <summary>当前警戒值（0–100）。没有视觉传感器时为 0。</summary>
+        public float Awareness => _vision != null ? _vision.Awareness : 0f;
+
+        /// <summary>
+        /// 是否满足"警戒满值 → Alert"。冷却期内一律为 false：
+        /// 开火后、以及从 Alert 退出后的短暂窗口内，避免与 Patrol 反复互踢。
+        /// </summary>
+        public bool CanEscalateToAlert => Time.time >= _alertCooldownUntil && Awareness >= GuardAwareness.Max;
+
         /// <summary>进入 Play 时的观察朝向（世界 Y 角）。站岗守卫回到 Patrol 时会转回这个方向。</summary>
         public float InitialYaw { get; private set; }
+
+        /// <summary>进入 Play 时的站位。站岗守卫调查完要走回这里，而不是留在声源处。</summary>
+        public Vector3 InitialPosition { get; private set; }
 
         /// <summary>路点数量；0 表示站岗。</summary>
         public int WaypointCount => _waypoints != null ? _waypoints.Length : 0;
@@ -90,13 +117,20 @@ namespace RTT.AI.StateMachine
             _agent.speed = _config.MoveSpeed;
             _agent.updateRotation = false;
 
+            // 避让优先级错开：两个守卫抢同一个点时，优先级相同容易来回互推，错开后低优先级方会先让路。
+            // 用实例 ID 而非 GuardId，避免依赖 VisionSensor.Awake 与本组件 Awake 的调用顺序。
+            _agent.avoidancePriority = 30 + Mathf.Abs(GetInstanceID()) % 41;
+
             InitialYaw = Mathf.Repeat(transform.eulerAngles.y, 360f);
+            InitialPosition = transform.position;
             _targetYaw = InitialYaw;
 
             _machine = new GuardStateMachine(this);
 
             // 新增状态时只在这里加一行；状态机与 Controller 都不需要 switch。
             _machine.Register(GuardStateType.Patrol, new PatrolState());
+            _machine.Register(GuardStateType.Suspicious, new SuspiciousState());
+            _machine.Register(GuardStateType.Alert, new AlertState());
 
             if (!IsReadyToMove)
             {
@@ -124,7 +158,58 @@ namespace RTT.AI.StateMachine
             if (_machine == null) return;
 
             _machine.Tick(Time.deltaTime);
+
+            FaceVisibleTarget();
+            UpdateStallWatch();
             ApplyTurning(Time.deltaTime);
+        }
+
+        /// <summary>
+        /// 看到英雄就把视野锥对过去，让目标落在扇形中心，免得他稍微一挪就滑出视野、警戒值断断续续。
+        /// <para>
+        /// 放在状态 Tick 之后是有意的：这里覆盖状态刚设的朝向（巡逻方向、停留朝向、张望摆动都让位），
+        /// 目标一旦丢失——跑出虚线区、被掩体挡住、蹲进草丛——下一帧就不再覆盖，
+        /// 状态自己会把朝向设回去。所以"看到才转、看不见就恢复"不需要状态里各写一遍。
+        /// </para>
+        /// </summary>
+        private void FaceVisibleTarget()
+        {
+            if (_vision == null || !_vision.HasVisibleTarget) return;
+
+            FaceTowards(_vision.VisibleTarget.FocusPosition);
+        }
+
+        /// <summary>
+        /// 停滞监视：记录"到当前目标点的距离是否还在缩短"。
+        /// 被另一个守卫抢点顶住、或卡在墙角时，位置与速度都不满足到达条件，
+        /// 靠这个计时把状态放行，避免永久停在移动阶段。
+        /// </summary>
+        private void UpdateStallWatch()
+        {
+            if (!IsReadyToMove || _agent.pathPending || _agent.isStopped || !_agent.hasPath)
+            {
+                _stallTimer = 0f;
+                return;
+            }
+
+            Vector3 offset = transform.position - _moveDestination;
+            float sqrDistance = offset.x * offset.x + offset.z * offset.z;
+
+            if (_stallTimer <= 0f)
+            {
+                _stallReferenceSqrDistance = sqrDistance;
+                _stallTimer = Time.deltaTime;
+                return;
+            }
+
+            _stallTimer += Time.deltaTime;
+
+            // 确实在靠近（距离缩短约 2% 以上）就重新计时；否则累加，到阈值即判定停滞。
+            if (sqrDistance < _stallReferenceSqrDistance * StallProgressRatio)
+            {
+                _stallReferenceSqrDistance = sqrDistance;
+                _stallTimer = 0f;
+            }
         }
 
         /// <summary>把目标朝向写进 Transform（度/秒平滑），状态只需设置目标。</summary>
@@ -142,6 +227,15 @@ namespace RTT.AI.StateMachine
         public void FaceYaw(float yawDegrees)
         {
             _targetYaw = Mathf.Repeat(yawDegrees, 360f);
+        }
+
+        /// <summary>
+        /// 在一段时间内禁止升到 Alert。用于开火后与退出警戒后的冷却：
+        /// Phase 2 尚无英雄死亡流程，不加冷却会让守卫对着同一个英雄反复开火。
+        /// </summary>
+        public void SuppressAlert(float seconds)
+        {
+            _alertCooldownUntil = Time.time + Mathf.Max(0f, seconds);
         }
 
         /// <summary>朝世界某点转身（只取 XZ 方向）。</summary>
@@ -174,6 +268,9 @@ namespace RTT.AI.StateMachine
                 return false;
             }
 
+            _moveDestination = destination;
+            _stallTimer = 0f;
+
             _agent.isStopped = false;
             _agent.SetDestination(destination);
             return true;
@@ -182,6 +279,8 @@ namespace RTT.AI.StateMachine
         /// <summary>停止移动并清路径。幂等，任何状态退出时都可以调用。</summary>
         public void Stop()
         {
+            _stallTimer = 0f;
+
             // 退出 Play 时 NavMesh 会先于组件被回收，此时操作 agent 会报错，静默跳过。
             if (!IsReadyToMove) return;
 
@@ -211,6 +310,13 @@ namespace RTT.AI.StateMachine
 
             return _agent.velocity.sqrMagnitude <= ArriveVelocityEpsilon;
         }
+
+        /// <summary>
+        /// 盯着目标却持续"没有更靠近"——典型情况是另一个守卫抢同一个点把人顶住了。
+        /// 此时位置差一点、速度也不归零，<see cref="HasArrived"/> 永远不成立；
+        /// 状态据此把它当作已到达继续往下走，就不会僵在移动阶段。
+        /// </summary>
+        public bool IsStalled => _stallTimer >= StallSeconds;
 
         private void LogOffNavMeshOnce()
         {

@@ -22,3 +22,6 @@ MonoBehaviour:
   _bushPointBlankRange: 1.5
   _hearingPathLengthMultiplier: 1.3
   _aimWindupSeconds: 0.65
+  _alertStandDownAwareness: 25
+  _investigateLookSeconds: 3.5
+  _investigateLookSweepDegrees: 60

@@ -7,7 +7,8 @@ namespace RTT.AI.StateMachine
     /// 巡逻 / 站岗状态。同一个状态覆盖两种形态，区别只在路点数量：
     /// <list type="bullet">
     /// <item>0 个：原地站岗，保持"开场观察方向"（<see cref="GuardController.InitialYaw"/>）；</item>
-    /// <item>1 个：在该点驻守，同样保持开场观察方向；</item>
+    /// <item>1 个：在该点驻守，同样保持开场观察方向。
+    ///       这两种情况在调查结束后都会先走回原位再转向，不会留在声源处。</item>
     /// <item>2 个及以上：沿路点<b>往返</b>巡逻（0 → 1 → … → n-1 → n-2 → … → 0），
     ///       到端点原路折返，而不是首尾直连，因此不会出现"从终点横穿回起点"的抄近路。</item>
     /// </list>
@@ -19,6 +20,10 @@ namespace RTT.AI.StateMachine
     /// <para>
     /// 开局等待：进入本状态时若守卫已站在路点 0 上，先按该点的 <see cref="GuardWaypoint.WaitSeconds"/>
     /// 停留再出发——这就是"初始点等待时间"。若守卫不在起点上，则先走过去，到位后同样按该时长停留。
+    /// </para>
+    /// <para>
+    /// 升级优先：本状态每帧先检查警戒值，满值立刻转 Alert，不等停留 / 转身动作走完。
+    /// 从调查或警戒退回时，会挑离当前位置最近的路点续巡逻，而不是绕回 0 号点。
     /// </para>
     /// <para>
     /// 关于站岗朝向：每次进入本状态（包括从警戒/调查退回 Patrol）都会把目标朝向重置为
@@ -40,48 +45,97 @@ namespace RTT.AI.StateMachine
         private bool _isWaiting;
         private bool _isTurning;
 
+        // 看到英雄就地停步盯着；目标丢失后再恢复原动作。
+        private bool _watchingTarget;
+        private bool _resumeMoving;
+
         public void Enter(GuardController owner)
         {
-            _index = 0;
+            // 从离当前位置最近的路点续巡逻：开局时就是路点 0（初始等待照旧），
+            // 从调查 / 警戒退回时则直接接上原路线，不必先走回起点。
+            _index = FindNearestWaypoint(owner);
             _pendingNext = 0;
             _direction = 1;
             _isWaiting = false;
             _isTurning = false;
             _waitRemaining = 0f;
             _turnElapsed = 0f;
+            _watchingTarget = false;
+            _resumeMoving = false;
 
             int count = owner.WaypointCount;
 
-            // 站岗 / 单点驻守：不移动，保持开场观察方向。
+            // 站岗 / 单点驻守：回到自己的位置，再保持开场观察方向。
+            // 调查（Suspicious）会把它带到声源处，退出时必须走回来，否则会一直站在调查点。
             if (count <= 1)
             {
-                owner.Stop();
-                owner.FaceYaw(owner.InitialYaw);
+                Vector3 home = HomePosition(owner);
+
+                if (owner.HasArrived(home))
+                {
+                    owner.Stop();
+                    owner.FaceYaw(owner.InitialYaw);
+                    return;
+                }
+
+                owner.MoveTo(home);
+                owner.FaceTowards(home);
                 return;
             }
 
-            GuardWaypoint first = owner.GetWaypoint(0);
+            GuardWaypoint start = owner.GetWaypoint(_index);
+            int startIndex = _index;
             _pendingNext = AdvanceIndex(owner);
 
-            if (owner.HasArrived(first.Position))
+            if (owner.HasArrived(start.Position))
             {
-                // 已经在起始点上：直接进入"初始点等待"，期间保持当前开场的朝向。
+                // 已经站在该路点上：直接进入停留，期间保持当前朝向不变。
                 owner.Stop();
                 _isWaiting = true;
-                _waitRemaining = first.WaitSeconds;
+                _waitRemaining = start.WaitSeconds;
                 return;
             }
 
-            // 不在起始点上（例如刚从警戒状态退回）：先走到起点，到位后再按该点时长停留。
-            BeginMoveTo(owner, 0);
+            // 不在该路点上（例如刚从警戒状态退回）：先走过去，到位后再按该点时长停留。
+            BeginMoveTo(owner, startIndex);
         }
 
         public GuardStateType Tick(GuardController owner, float deltaTime)
         {
+            // 任意存活状态都先看这一条：警戒满值当场升级为 Alert，不再等当前动作走完。
+            if (owner.CanEscalateToAlert) return GuardStateType.Alert;
+
+            // 听到动静：去现场看看。线索由 Suspicious.Enter 消费，这里只做"该切了"的判定。
+            if (owner.Hearing != null && owner.Hearing.HasHeardSound) return GuardStateType.Suspicious;
+
+            // 看到英雄：就地停步盯着（朝向由 Controller 的 FaceVisibleTarget 覆盖成"以他为中心"）。
+            // 目标一丢失就恢复原动作，巡逻与盯人互不留残状态。
+            if (IsWatchingTarget(owner))
+            {
+                SuspendForTarget(owner);
+                return GuardStateType.Patrol;
+            }
+
+            if (_watchingTarget)
+            {
+                ResumeFromTarget(owner);
+                return GuardStateType.Patrol;
+            }
+
             int count = owner.WaypointCount;
 
             if (count <= 1)
             {
+                Vector3 home = HomePosition(owner);
+
+                // 还在往回走的路上：朝行进方向，别提前把头拧回初始朝向（会变成倒着走）。
+                if (!owner.HasArrived(home) && !owner.IsStalled && !owner.IsPathUnreachable())
+                {
+                    owner.FaceTowards(home);
+                    return GuardStateType.Patrol;
+                }
+
+                owner.Stop();
                 owner.FaceYaw(owner.InitialYaw);
                 return GuardStateType.Patrol;
             }
@@ -100,6 +154,7 @@ namespace RTT.AI.StateMachine
             }
 
             // ② 转身：停留结束后才把身体转向该点配置的朝向，转到位（或超时）才出发。
+            // 看到英雄的情况已在 Tick 开头被暂停分支接管，走不到这里。
             if (_isTurning)
             {
                 owner.FaceYaw(_pendingLookYaw);
@@ -119,7 +174,7 @@ namespace RTT.AI.StateMachine
             // ③ 行进：持续朝向目标点，转弯看起来才自然（agent 的自动旋转已关闭）。
             owner.FaceTowards(waypoint.Position);
 
-            if (owner.HasArrived(waypoint.Position))
+            if (owner.HasArrived(waypoint.Position) || owner.IsStalled)
             {
                 owner.Stop();
 
@@ -147,6 +202,47 @@ namespace RTT.AI.StateMachine
             owner.Stop();
         }
 
+        /// <summary>是否有可见目标（英雄）。没有视觉传感器的守卫永远不会盯人。</summary>
+        private static bool IsWatchingTarget(GuardController owner)
+        {
+            return owner.Vision != null && owner.Vision.HasVisibleTarget;
+        }
+
+        /// <summary>
+        /// 停步盯人。只在确实还有路径要追时才 Stop，停留 / 转身 / 站岗这些本来静止的阶段不受影响；
+        /// 记下"当时在移动"是为了目标丢失后知道要不要重新出发。
+        /// </summary>
+        private void SuspendForTarget(GuardController owner)
+        {
+            if (_watchingTarget) return;
+
+            _watchingTarget = true;
+            _resumeMoving = owner.Agent != null && owner.Agent.hasPath;
+
+            if (_resumeMoving) owner.Stop();
+        }
+
+        /// <summary>目标丢失：若暂停前正在移动，就按当前进度重新出发；原本静止的继续原流程。</summary>
+        private void ResumeFromTarget(GuardController owner)
+        {
+            _watchingTarget = false;
+
+            if (!_resumeMoving) return;
+
+            _resumeMoving = false;
+
+            // 站岗（0/1 个路点）要回原位，巡逻则回到当前目标路点。
+            if (owner.WaypointCount <= 1)
+            {
+                Vector3 home = HomePosition(owner);
+                owner.MoveTo(home);
+                owner.FaceTowards(home);
+                return;
+            }
+
+            BeginMoveTo(owner, _index);
+        }
+
         private void BeginMoveTo(GuardController owner, int index)
         {
             _index = index;
@@ -162,6 +258,41 @@ namespace RTT.AI.StateMachine
             _turnElapsed = 0f;
             _isTurning = true;
             owner.FaceYaw(_pendingLookYaw);
+        }
+
+        /// <summary>
+        /// 站岗守卫的归位点：配了 1 个路点时它就是驻守点；完全没配路点则回进入 Play 时的站位。
+        /// </summary>
+        private static Vector3 HomePosition(GuardController owner)
+        {
+            return owner.WaypointCount == 1 ? owner.GetWaypoint(0).Position : owner.InitialPosition;
+        }
+
+        /// <summary>
+        /// 取离守卫最近的路点索引（只比 XZ）。路点数量很少，线性扫描足够。
+        /// 用它当"续巡逻的入口"，从调查 / 警戒退回时才不会舍近求远走回 0 号点。
+        /// </summary>
+        private static int FindNearestWaypoint(GuardController owner)
+        {
+            int count = owner.WaypointCount;
+            if (count <= 1) return 0;
+
+            Vector3 position = owner.transform.position;
+            int best = 0;
+            float bestSqrDistance = float.PositiveInfinity;
+
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 offset = owner.GetWaypoint(i).Position - position;
+                float sqrDistance = offset.x * offset.x + offset.z * offset.z;
+
+                if (sqrDistance >= bestSqrDistance) continue;
+
+                bestSqrDistance = sqrDistance;
+                best = i;
+            }
+
+            return best;
         }
 
         /// <summary>
