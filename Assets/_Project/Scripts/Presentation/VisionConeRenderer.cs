@@ -11,7 +11,7 @@ namespace RTT.Presentation
     /// 每帧原地更新一张扇形网格，并同步材质上的警戒值与双区距离。
     /// <para>
     /// 性能约定：
-    /// 1. 顶点数组与索引数组只在初始化（或采样数变化）时分配，Update 里只写不分配；
+    /// 1. 顶点数组与索引数组只在初始化（或采样数变化）时分配，LateUpdate 里只写不分配；
     /// 2. 不调用 RecalculateBounds / RecalculateNormals —— 包围盒按最大半径手算，Shader 是无光照的，不需要法线；
     /// 3. 材质属性全部走 <see cref="Shader.PropertyToID"/> 缓存，不在帧内拼字符串。
     /// </para>
@@ -87,7 +87,13 @@ namespace RTT.Presentation
             _meshRenderer.receiveShadows = false;
         }
 
-        private void Update()
+        /// <summary>
+        /// 视野锥的顶点更新。放在 LateUpdate 而不是 Update：
+        /// <see cref="VisionSensor.Update"/>（采样射线）与 <see cref="GuardController.Update"/>（把转身写进 Transform）
+        /// 都先于 LateUpdate 执行，这里拿到的端点与朝向一定是同帧最新的，
+        /// 否则守卫转身时锥体总比身体慢一帧，看起来像拖影。
+        /// </summary>
+        private void LateUpdate()
         {
             // 传感器被禁用（守卫死亡）时立刻收掉锥体。不走事件：需要匹配 GuardId 且要防重入，
             // 而"传感器还开着吗"本身就是最直接的判据。

@@ -25,6 +25,7 @@ namespace RTT.EditorTools
         private const double RefreshInterval = 0.5;
 
         private static GuardController[] s_guards;
+        private static VisionSensor[] s_sensors;
         private static double s_nextRefreshTime;
 
         private static readonly Color WaypointColor = new Color(1f, 0.85f, 0.2f, 0.9f);
@@ -47,6 +48,7 @@ namespace RTT.EditorTools
             if (s_guards == null || EditorApplication.timeSinceStartup >= s_nextRefreshTime)
             {
                 s_guards = Object.FindObjectsOfType<GuardController>();
+                CacheSensors();
                 s_nextRefreshTime = EditorApplication.timeSinceStartup + RefreshInterval;
             }
 
@@ -56,7 +58,28 @@ namespace RTT.EditorTools
                 if (guard == null) continue;
 
                 DrawWaypoints(guard);
-                DrawVision(guard);
+                DrawVision(guard, s_sensors[i]);
+            }
+        }
+
+        /// <summary>
+        /// 与 <see cref="s_guards"/> 同索引缓存视觉传感器。
+        /// Edit Mode 下 <c>GuardController.Awake</c> 不执行，<c>guard.Vision</c> 恒为 null，
+        /// 只能在这里直接 <c>GetComponent</c>；放在 0.5 秒刷新块里，不进 Scene 重绘热路径。
+        /// </summary>
+        private static void CacheSensors()
+        {
+            int count = s_guards.Length;
+
+            if (s_sensors == null || s_sensors.Length != count)
+            {
+                s_sensors = new VisionSensor[count];
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                GuardController guard = s_guards[i];
+                s_sensors[i] = guard != null ? guard.GetComponent<VisionSensor>() : null;
             }
         }
 
@@ -71,7 +94,10 @@ namespace RTT.EditorTools
                 Handles.color = StandColor;
                 Handles.DrawSolidDisc(origin, Vector3.up, 0.18f);
 
-                Vector3 forward = Quaternion.Euler(0f, guard.InitialYaw, 0f) * Vector3.forward;
+                // 站岗朝向取当前 Transform：Edit Mode 下 InitialYaw 还是 0（Awake 不执行），
+                // 直接读角度还能在旋转守卫时实时跟随，不用等下一次刷新。
+                float yaw = Mathf.Repeat(guard.transform.eulerAngles.y, 360f);
+                Vector3 forward = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
                 DrawArrow(origin, forward, 1.5f, 0.3f);
 
                 Handles.Label(origin + Vector3.up * 0.35f, $"{guard.name} 站岗");
@@ -109,9 +135,9 @@ namespace RTT.EditorTools
             }
         }
 
-        private static void DrawVision(GuardController guard)
+        private static void DrawVision(GuardController guard, VisionSensor sensor)
         {
-            VisionSensor sensor = guard.Vision;
+            // 传感器由 CacheSensors 传入，而不是读 guard.Vision：Edit Mode 下 Awake 没跑，后者恒为 null。
             if (sensor == null || sensor.Config == null) return;
             if (!sensor.isActiveAndEnabled) return;
 

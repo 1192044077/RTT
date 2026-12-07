@@ -57,6 +57,10 @@ namespace RTT.Presentation
         [Tooltip("每次刷新头顶标识时打印一行（状态 / 警戒值 / 显隐）。用于排查「该出现的符号没出现」。")]
         private bool _logStateChanges;
 
+        // 主相机缓存：Camera.main 内部是 tag 查找，放进 LateUpdate 违反热路径红线。
+        // 主相机是场景常驻物体，Awake 时取一次即可；运行期动态创建相机的话需要再赋值。
+        private Camera _viewCamera;
+
         private Entry[] _entries;
         private Material _sharedMaterial;
         private EventSubscription<GuardStateChangedEvent> _stateSubscription;
@@ -76,6 +80,8 @@ namespace RTT.Presentation
 
         private void Awake()
         {
+            _viewCamera = Camera.main;
+
             Shader spriteShader = Shader.Find("Sprites/Default");
             if (spriteShader == null)
             {
@@ -110,8 +116,7 @@ namespace RTT.Presentation
 
         private void LateUpdate()
         {
-            Camera viewCamera = Camera.main;
-            Quaternion rotation = viewCamera != null ? viewCamera.transform.rotation : Quaternion.identity;
+            Quaternion rotation = _viewCamera != null ? _viewCamera.transform.rotation : Quaternion.identity;
 
             for (int i = 0; i < _entries.Length; i++)
             {
@@ -125,7 +130,7 @@ namespace RTT.Presentation
                 if (!anchor.gameObject.activeSelf) continue;
 
                 // 世界朝向对齐相机：文字与进度条始终正对玩家，不受守卫转身影响。
-                if (viewCamera != null) anchor.rotation = rotation;
+                if (_viewCamera != null) anchor.rotation = rotation;
             }
         }
 

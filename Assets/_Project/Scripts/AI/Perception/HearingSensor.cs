@@ -45,6 +45,11 @@ namespace RTT.AI.Perception
         // 复用的路径对象：CalculatePath 会填充它，避免每次声音都 new 一个 NavMeshPath。
         private NavMeshPath _path;
 
+        // 角点缓冲：GetCornersNonAlloc 直接写进来，避免 path.corners 每次拷贝一份数组。
+        // 32 个角点对本 Demo 的走廊式关卡绰绰有余（粗筛已限制声源在半径内）；
+        // 万一超出，路径长度只会被低估（更容易听见），不会越界——下面的 Min 是硬性防线。
+        private readonly Vector3[] _pathCorners = new Vector3[32];
+
         private bool _hasHeard;
         private Vector3 _lastHeardPosition;
         private SoundType _lastHeardType;
@@ -162,17 +167,22 @@ namespace RTT.AI.Perception
         }
 
         /// <summary>
-        /// 路径总长。注意 <c>path.corners</c> 每次访问都会拷贝一份数组，
-        /// 这里每次有效声音会有一次小分配；声音是事件驱动（双击冲刺 / 投石），不在每帧路径上。
+        /// 路径总长。用 <c>GetCornersNonAlloc</c> 写入预分配缓冲，不再访问 <c>path.corners</c>（那个属性每次都会拷贝数组）。
+        /// <para>
+        /// 返回值是"路径角点总数"而非写入数量，角点超过缓冲长度时会大于数组长度，
+        /// 因此必须用 <see cref="Mathf.Min"/> 夹一次上界，否则遍历会越界。
+        /// </para>
         /// </summary>
-        private static float MeasurePathLength(NavMeshPath path)
+        private float MeasurePathLength(NavMeshPath path)
         {
-            Vector3[] corners = path.corners;
+            int cornerCount = path.GetCornersNonAlloc(_pathCorners);
+            int usable = Mathf.Min(cornerCount, _pathCorners.Length);
+
             float length = 0f;
 
-            for (int i = 1; i < corners.Length; i++)
+            for (int i = 1; i < usable; i++)
             {
-                length += Vector3.Distance(corners[i - 1], corners[i]);
+                length += Vector3.Distance(_pathCorners[i - 1], _pathCorners[i]);
             }
 
             return length;

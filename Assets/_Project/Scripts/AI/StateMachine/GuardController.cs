@@ -48,6 +48,10 @@ namespace RTT.AI.StateMachine
         private CorpseInteractable _corpse;
         private GuardStateMachine _machine;
 
+        // 死亡时要把所有碰撞体所在物体一起切到 Corpse 层：换模后碰撞体常挂在子物体上，
+        // 只切根节点会让射线仍然打在 Enemy 层，拖拽尸体 / 尸体检测都失效。
+        private Collider[] _colliders;
+
         // 尸体发现等"不是由声音触发"的调查请求，由状态通过 Controller 传给 Suspicious。
         private Vector3 _investigateRequestPoint;
         private bool _hasInvestigateRequest;
@@ -118,6 +122,9 @@ namespace RTT.AI.StateMachine
             _vision = GetComponent<VisionSensor>();
             _hearing = GetComponent<HearingSensor>();
             _corpse = GetComponent<CorpseInteractable>();
+
+            // 含未激活子物体：VisualCone 之类的表现层子节点可能被关掉，但换模后的碰撞体不能漏。
+            _colliders = GetComponentsInChildren<Collider>(true);
 
             if (_config == null)
             {
@@ -294,7 +301,21 @@ namespace RTT.AI.StateMachine
             if (_vision != null) _vision.enabled = false;
             if (_hearing != null) _hearing.enabled = false;
 
-            if (GameLayers.Corpse >= 0) gameObject.layer = GameLayers.Corpse;
+            // 根节点与所有碰撞体所在物体一起切层：白盒阶段碰撞体就在根节点，
+            // 换模后可能拆到子物体（躯干 / 四肢各一个），只改根节点会留下仍在 Enemy 层的碰撞体。
+            if (GameLayers.Corpse >= 0)
+            {
+                gameObject.layer = GameLayers.Corpse;
+
+                if (_colliders != null)
+                {
+                    for (int i = 0; i < _colliders.Length; i++)
+                    {
+                        Collider collider = _colliders[i];
+                        if (collider != null) collider.gameObject.layer = GameLayers.Corpse;
+                    }
+                }
+            }
 
             // 白盒表现：绕本地 X 轴倒下 90°，保留当前朝向。等美术资源到位再换倒地动画。
             transform.rotation = Quaternion.Euler(90f, transform.eulerAngles.y, 0f);
