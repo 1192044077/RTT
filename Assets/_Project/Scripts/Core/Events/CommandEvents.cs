@@ -37,4 +37,43 @@ namespace RTT.Core.Events
 
         public bool IsSucceeded => Status == CommandStatus.Succeeded;
     }
+
+    /// <summary>
+    /// 指令未能下达或执行中途失败。表现层据此弹"冷却中 / 目标已死亡 / 视线被遮挡"等提示。
+    /// <para>
+    /// 与 <see cref="CommandFinishedEvent"/> 的区别：后者是"已经开始的指令结束了"，
+    /// 本事件还包括"压根没开始"的情况（<c>CommandExecutor.TryIssue</c> 校验未通过），
+    /// 因此不能只靠 CommandFinishedEvent 来提示失败。
+    /// </para>
+    /// </summary>
+    public readonly struct CommandFailedEvent
+    {
+        public readonly HeroId Hero;
+
+        /// <summary>失败的技能；移动等非技能指令为 <see cref="SkillType.None"/>。</summary>
+        public readonly SkillType Skill;
+
+        /// <summary>失败原因，一定不是 <see cref="CommandFailReason.None"/>。</summary>
+        public readonly CommandFailReason Reason;
+
+        /// <summary>失败发生时的目标位置（可能为零向量，例如没点中任何东西）。</summary>
+        public readonly Vector3 TargetPosition;
+
+        /// <summary>目标守卫 ID；无单位目标时为 <see cref="GuardIds.None"/>。</summary>
+        public readonly int TargetGuardId;
+
+        public CommandFailedEvent(
+            HeroId hero,
+            SkillType skill,
+            CommandFailReason reason,
+            Vector3 targetPosition,
+            int targetGuardId)
+        {
+            Hero = hero;
+            Skill = skill;
+            Reason = reason;
+            TargetPosition = targetPosition;
+            TargetGuardId = targetGuardId;
+        }
+    }
 }

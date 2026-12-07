@@ -18,3 +18,6 @@ MonoBehaviour:
   _sprintSpeed: 6.5
   _turnAngularSpeed: 720
   _sprintNoiseRadius: 6
+  _skills:
+  - {fileID: 11400000, guid: 2527b54b2385401f8b6dad416c1e7984, type: 2}
+  - {fileID: 11400000, guid: 9a97d49a2b784a09b0bf30a88eaa8687, type: 2}

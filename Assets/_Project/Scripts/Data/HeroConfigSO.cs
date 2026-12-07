@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using RTT.Core;
 using UnityEngine;
 
@@ -53,6 +54,14 @@ namespace RTT.Data
         [Tooltip("冲刺脚步的噪音传播半径，米（由听觉系统消费）。")]
         private float _sprintNoiseRadius = 6f;
 
+        [Header("技能")]
+        [SerializeField]
+        [Tooltip("该英雄拥有的主动技能配置，顺序无关；同一 SkillType 只应出现一次。刃：暗杀 / 藏尸；鸦：投石 / 飞刀。")]
+        private SkillConfigSO[] _skills;
+
+        // 空数组单例：避免 Skills 访问器每次返回都 new 一个（会被 Update 里的 UI 刷新放大成 GC）。
+        private static readonly SkillConfigSO[] EmptySkills = new SkillConfigSO[0];
+
         // 刻意不叫 HeroId：属性若与枚举类型同名，会在本类内部遮蔽类型名，
         // 导致后续在本类里写 HeroId.Crow 之类的表达式解析到属性而非枚举。
         public HeroId Id => _heroId;
@@ -63,6 +72,32 @@ namespace RTT.Data
         public float DoubleClickWindow => _doubleClickWindow;
         public float DoubleClickMaxDistance => _doubleClickMaxDistance;
         public float SprintNoiseRadius => _sprintNoiseRadius;
+
+        /// <summary>该英雄拥有的技能配置，未配置时为空集合（不为 null）。</summary>
+        public IReadOnlyList<SkillConfigSO> Skills => _skills ?? EmptySkills;
+
+        /// <summary>
+        /// 按技能类型取配置。未配置返回 false 且 <paramref name="config"/> 为 null，
+        /// 调用方据此判定"该英雄没有这个技能"，不要用 try/catch 或空引用探测。
+        /// </summary>
+        public bool TryGetSkill(SkillType skill, out SkillConfigSO config)
+        {
+            if (_skills != null)
+            {
+                for (int i = 0; i < _skills.Length; i++)
+                {
+                    SkillConfigSO candidate = _skills[i];
+                    if (candidate != null && candidate.Skill == skill)
+                    {
+                        config = candidate;
+                        return true;
+                    }
+                }
+            }
+
+            config = null;
+            return false;
+        }
 
         /// <summary>Inspector 编辑时保证 crouch ≤ walk ≤ sprint，只修正不弹窗。</summary>
         private void OnValidate()

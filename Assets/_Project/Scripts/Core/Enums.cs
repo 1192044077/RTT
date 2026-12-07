@@ -76,6 +76,65 @@ namespace RTT.Core
         Gunshot = 2,
     }
 
+    /// <summary>
+    /// 主动技能类型。与 <see cref="HeroId"/> 组合即可唯一确定一份 <c>SkillConfigSO</c>。
+    /// <para>
+    /// 刻意保留 <see cref="None"/>：<c>CommandFailedEvent</c> 也要能描述移动这类非技能指令的失败，
+    /// 若默认值落在 Assassinate 上，玩家点地面失败一次就会被提示成"暗杀失败"。
+    /// </para>
+    /// </summary>
+    public enum SkillType : byte
+    {
+        /// <summary>非技能指令（移动等），仅用于事件中的"无技能"语义。</summary>
+        None = 0,
+
+        /// <summary>刃：近战静音暗杀，需靠近至交互半径。</summary>
+        Assassinate = 1,
+
+        /// <summary>刃：拖拽尸体，靠近草丛时藏尸。</summary>
+        CarryCorpse = 2,
+
+        /// <summary>鸦：在射程内指定落点投石，制造半径声响引诱守卫。</summary>
+        ThrowStone = 3,
+
+        /// <summary>鸦：中距离飞刀 / 吹箭击杀，需无遮挡直线视野。</summary>
+        RangedKill = 4,
+    }
+
+    /// <summary>
+    /// 指令下达或执行失败的原因。表现层据此弹提示文案，
+    /// 逻辑层只负责给出原因、不关心怎么显示。
+    /// </summary>
+    public enum CommandFailReason : byte
+    {
+        /// <summary>未失败 / 未提供原因。</summary>
+        None = 0,
+
+        /// <summary>指针下没有可交互目标（没点中守卫、尸体或地面）。</summary>
+        NoTarget = 1,
+
+        /// <summary>目标类型与本技能不匹配（例如对活人用藏尸）。</summary>
+        InvalidTarget = 2,
+
+        /// <summary>目标已死亡 / 已被藏匿，不能再作为技能目标。</summary>
+        TargetDead = 3,
+
+        /// <summary>超出施法射程，且无法通过寻路靠近。</summary>
+        OutOfRange = 4,
+
+        /// <summary>技能仍在冷却中。</summary>
+        OnCooldown = 5,
+
+        /// <summary>技能要求直线视野，但射线被 Obstacle 阻挡且调整位置后仍无解。</summary>
+        LineOfSightBlocked = 6,
+
+        /// <summary>寻路失败，或射线没有落到可行走地面。</summary>
+        PathNotFound = 7,
+
+        /// <summary>英雄已阵亡或缺少必要的技能组件。</summary>
+        HeroUnavailable = 8,
+    }
+
     /// <summary>枚举辅助。</summary>
     public static class CoreEnumExtensions
     {
