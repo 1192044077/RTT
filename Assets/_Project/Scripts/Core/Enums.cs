@@ -135,6 +135,16 @@ namespace RTT.Core
         HeroUnavailable = 8,
     }
 
+    /// <summary>
+    /// 技能枚举的固定数量。冷却表按 <c>(int)SkillType</c> 直接索引定长数组，
+    /// 避免 Dictionary 查找与 GC；新增技能时同步加枚举值并把 Count 加一。
+    /// </summary>
+    public static class SkillTypes
+    {
+        /// <summary>枚举值个数（含 <see cref="SkillType.None"/>，其槽位不使用）。</summary>
+        public const int Count = 5;
+    }
+
     /// <summary>枚举辅助。</summary>
     public static class CoreEnumExtensions
     {

@@ -21,12 +21,15 @@ namespace RTT.Gameplay.Inputs
 
         private Vector2 _moveAxis;
         private float _zoomDelta;
-        private float _rotateAxis;
+        private float _rotateDragDelta;
         private int _selectSlot = -1;
+        private int _skillSlotPressed = -1;
         private bool _cyclePressed;
         private bool _primaryPressed;
         private bool _secondaryPressed;
         private bool _toggleStancePressed;
+        private bool _cancelPressed;
+        private Vector3 _lastMousePosition;
         private Ray _pointerRay;
         private bool _hasPointerRay;
 
@@ -36,8 +39,11 @@ namespace RTT.Gameplay.Inputs
         /// <summary>本帧滚轮增量（原始值，未乘灵敏度）。</summary>
         public float ZoomDelta => _zoomDelta;
 
-        /// <summary>Q / E 旋转输入：-1 左转，+1 右转，0 无输入。</summary>
-        public float RotateAxis => _rotateAxis;
+        /// <summary>
+        /// 本帧中键拖拽的横向位移，单位像素（未乘灵敏度）；0 表示没有拖拽。
+        /// 相机旋转已从 Q/E 改到这里——Q/E 让位给技能 1 / 技能 2。
+        /// </summary>
+        public float RotateDragDelta => _rotateDragDelta;
 
         /// <summary>本帧按下的小队编号键：-1 无，0 = 数字 1，1 = 数字 2。</summary>
         public int SelectSlot => _selectSlot;
@@ -53,6 +59,15 @@ namespace RTT.Gameplay.Inputs
 
         /// <summary>本帧是否按下 C（切换当前英雄的站立 / 蹲伏）。</summary>
         public bool ToggleStancePressed => _toggleStancePressed;
+
+        /// <summary>
+        /// 本帧按下的技能槽位：-1 无，0 = 技能 1（Q），1 = 技能 2（E）。
+        /// 槽位到具体技能的映射由英雄自己的 <c>HeroConfigSO.Skills</c> 顺序决定，这里不写死。
+        /// </summary>
+        public int SkillSlotPressed => _skillSlotPressed;
+
+        /// <summary>本帧是否按下 Esc。用于取消技能瞄准态（以及后续取消影子指令）。</summary>
+        public bool CancelPressed => _cancelPressed;
 
         /// <summary>本帧烘焙好的鼠标射线；使用前先检查 <see cref="HasPointerRay"/>。</summary>
         public Ray PointerRay => _pointerRay;
@@ -76,8 +91,9 @@ namespace RTT.Gameplay.Inputs
         private void Update()
         {
             SampleMove();
-            SampleZoomAndRotate();
-            SampleSelection();
+            SampleZoom();
+            SampleCameraDrag();
+            SampleDiscreteInput();
             SamplePointer();
         }
 
@@ -102,26 +118,48 @@ namespace RTT.Gameplay.Inputs
             _moveAxis = new Vector2(x, z);
         }
 
-        private void SampleZoomAndRotate()
+        private void SampleZoom()
         {
             _zoomDelta = Input.mouseScrollDelta.y;
-
-            float rotate = 0f;
-            if (Input.GetKey(KeyCode.Q)) rotate -= 1f;
-            if (Input.GetKey(KeyCode.E)) rotate += 1f;
-            _rotateAxis = rotate;
         }
 
-        private void SampleSelection()
+        /// <summary>
+        /// 中键拖拽旋转。用鼠标位移的帧间差（像素）而不是 "Mouse X" 轴：
+        /// 轴灵敏度写在 InputManager 里，改一次全局生效，手感不可控；像素差是确定的。
+        /// 按下那一帧的位移记为 0，避免刚按下就跳一个角度。
+        /// </summary>
+        private void SampleCameraDrag()
+        {
+            Vector3 mousePosition = Input.mousePosition;
+
+            if (Input.GetMouseButton(2) && !Input.GetMouseButtonDown(2))
+            {
+                _rotateDragDelta = mousePosition.x - _lastMousePosition.x;
+            }
+            else
+            {
+                _rotateDragDelta = 0f;
+            }
+
+            _lastMousePosition = mousePosition;
+        }
+
+        private void SampleDiscreteInput()
         {
             _selectSlot = -1;
             if (Input.GetKeyDown(KeyCode.Alpha1)) _selectSlot = 0;
             else if (Input.GetKeyDown(KeyCode.Alpha2)) _selectSlot = 1;
 
+            // Q / E 是技能槽位，不是技能本身：具体哪个技能由英雄配置的技能列表顺序决定。
+            _skillSlotPressed = -1;
+            if (Input.GetKeyDown(KeyCode.Q)) _skillSlotPressed = 0;
+            else if (Input.GetKeyDown(KeyCode.E)) _skillSlotPressed = 1;
+
             _cyclePressed = Input.GetKeyDown(KeyCode.Tab);
             _primaryPressed = Input.GetMouseButtonDown(0);
             _secondaryPressed = Input.GetMouseButtonDown(1);
             _toggleStancePressed = Input.GetKeyDown(KeyCode.C);
+            _cancelPressed = Input.GetKeyDown(KeyCode.Escape);
         }
 
         private void SamplePointer()

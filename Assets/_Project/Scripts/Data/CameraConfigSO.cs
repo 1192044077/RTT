@@ -43,9 +43,8 @@ namespace RTT.Data
 
         [Header("旋转")]
         [SerializeField]
-        [Min(0f)]
-        [Tooltip("旋转角速度，度/秒。")]
-        private float _rotateSpeed = 90f;
+        [Tooltip("中键拖拽的旋转灵敏度，度/像素。0.25 表示横向拖 100 像素转 25°。若觉得方向反了就把值改成负数。")]
+        private float _dragRotateDegreesPerPixel = 0.25f;
 
         [SerializeField]
         [Range(15f, 89f)]
@@ -67,7 +66,7 @@ namespace RTT.Data
         public float MaxDistance => _maxDistance;
         public float DefaultDistance => _defaultDistance;
         public float ZoomSmoothTime => _zoomSmoothTime;
-        public float RotateSpeed => _rotateSpeed;
+        public float DragRotateDegreesPerPixel => _dragRotateDegreesPerPixel;
         public float PitchAngle => _pitchAngle;
         public Vector2 BoundsMinXZ => _boundsMinXZ;
         public Vector2 BoundsMaxXZ => _boundsMaxXZ;
@@ -94,7 +93,7 @@ namespace RTT.Data
             _defaultDistance = Mathf.Clamp(_defaultDistance, _minDistance, _maxDistance);
             _zoomSmoothTime = Mathf.Max(0.01f, _zoomSmoothTime);
 
-            _rotateSpeed = Mathf.Max(0f, _rotateSpeed);
+            _dragRotateDegreesPerPixel = Mathf.Clamp(_dragRotateDegreesPerPixel, -2f, 2f);
             _pitchAngle = Mathf.Clamp(_pitchAngle, 15f, 89f);
 
             _boundsMaxXZ.x = Mathf.Max(_boundsMinXZ.x, _boundsMaxXZ.x);

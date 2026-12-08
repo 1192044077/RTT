@@ -99,20 +99,23 @@ namespace RTT.Gameplay.Cameras
             // unscaled：Time.timeScale 被慢动作/暂停拉低时，相机仍然跟手。
             float deltaTime = Time.unscaledDeltaTime;
 
-            HandleRotation(deltaTime);
+            HandleRotation();
             HandleZoom(deltaTime);
             HandlePan(deltaTime);
 
             ApplyTransform();
         }
 
-        /// <summary>Q / E 匀速旋转 yaw。刻意不做缓动，保证「按住转到指定角度」可预判。</summary>
-        private void HandleRotation(float deltaTime)
+        /// <summary>
+        /// 中键拖拽旋转 yaw：角度增量直接按"像素 × 度/像素"累加，不做缓动，
+        /// 保证"拖多少转多少"可预判。Q / E 已改为技能键，旋转不再有键盘入口。
+        /// </summary>
+        private void HandleRotation()
         {
-            float axis = _input.RotateAxis;
-            if (axis == 0f) return;
+            float drag = _input.RotateDragDelta;
+            if (drag == 0f) return;
 
-            _yaw = Mathf.Repeat(_yaw + axis * _config.RotateSpeed * deltaTime, 360f);
+            _yaw = Mathf.Repeat(_yaw + drag * _config.DragRotateDegreesPerPixel, 360f);
         }
 
         /// <summary>滚轮只改变目标距离，实际距离用 SmoothDamp 追过去，得到丝滑且不可能跳穿地面的缩放。</summary>

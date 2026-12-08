@@ -21,7 +21,7 @@ namespace RTT.AI.StateMachine
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NavMeshAgent))]
-    public sealed class GuardController : MonoBehaviour
+    public sealed class GuardController : MonoBehaviour, IEnemyTarget
     {
         // 到达判定的速度阈值（米/秒）与方向退化阈值，属实现细节，不作为玩法参数暴露。
         private const float ArriveVelocityEpsilon = 0.01f;

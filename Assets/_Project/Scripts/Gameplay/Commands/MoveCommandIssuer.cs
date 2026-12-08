@@ -116,6 +116,10 @@ namespace RTT.Gameplay.Commands
 
         private void Update()
         {
+            // 瞄准态下右键是"取消瞄准"；指针刚被技能消费掉的那一帧也不能再下发移动，
+            // 否则取消瞄准会顺手把英雄派出去。
+            if (SkillTargetingState.IsActive || SkillTargetingState.IsPointerConsumedThisFrame) return;
+
             if (!_input.SecondaryPressed || !_input.HasPointerRay) return;
 
             // 只认 Ground 层：右键点到墙体或空气不产生指令。

@@ -97,6 +97,10 @@ namespace RTT.Gameplay.Units
         /// <summary>左键只在 Hero 层上判定；未命中直接返回，不清空当前选中。</summary>
         private void HandleClick()
         {
+            // 瞄准态里的左键是"确认技能目标"；确认的那一帧指针也归技能所有，
+            // 否则点到另一个英雄会顺手切换选中、把刚确认的瞄准踢掉。
+            if (SkillTargetingState.IsActive || SkillTargetingState.IsPointerConsumedThisFrame) return;
+
             if (!_input.PrimaryPressed || !_input.HasPointerRay) return;
 
             if (!Physics.Raycast(
