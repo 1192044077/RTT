@@ -1,3 +1,4 @@
+using RTT.Core;
 using UnityEngine;
 
 namespace RTT.AI.Perception
@@ -11,7 +12,7 @@ namespace RTT.AI.Perception
     /// </para>
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class CorpseInteractable : MonoBehaviour, ICorpseTarget
+    public sealed class CorpseInteractable : MonoBehaviour, ICorpseTarget, ICarryableCorpse
     {
         [SerializeField]
         [Min(0f)]
@@ -22,6 +23,9 @@ namespace RTT.AI.Perception
         private bool _isHidden;
         private bool _isInvestigated;
 
+        // 搬运时关闭物理碰撞体用；Trigger 保留，感知与交互仍然依赖它们。
+        private Collider[] _colliders;
+
         /// <summary>是否已经成为尸体（死亡后为 true）。</summary>
         public bool IsCorpse => _isCorpse;
 
@@ -30,6 +34,9 @@ namespace RTT.AI.Perception
         public bool IsHidden => _isHidden;
 
         public bool IsInvestigated => _isInvestigated;
+
+        /// <summary>尸体根节点 Transform（搬运时跟随英雄锚点）。</summary>
+        public Transform Transform => transform;
 
         /// <summary>转为尸体并进入名册。幂等，重复调用不会重复注册。</summary>
         public void EnableCorpse()
@@ -51,6 +58,27 @@ namespace RTT.AI.Perception
         public void MarkInvestigated()
         {
             _isInvestigated = true;
+        }
+
+        /// <summary>
+        /// 进入 / 离开搬运态：只关闭非 Trigger 的物理碰撞体，避免被扛着时挡路或挡射线；
+        /// Trigger 保留，感知与交互仍需要它们。
+        /// <para>
+        /// 刻意不从 <see cref="CorpseRegistry"/> 注销——按设计，被扛着的尸体仍会被守卫发现，
+        /// 搬运是有风险的。
+        /// </para>
+        /// </summary>
+        public void SetCarried(bool carried)
+        {
+            if (_colliders == null) _colliders = GetComponentsInChildren<Collider>(true);
+
+            for (int i = 0; i < _colliders.Length; i++)
+            {
+                Collider collider = _colliders[i];
+                if (collider == null || collider.isTrigger) continue;
+
+                collider.enabled = !carried;
+            }
         }
 
         private void OnEnable()

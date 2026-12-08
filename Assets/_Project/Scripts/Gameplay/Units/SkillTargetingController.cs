@@ -2,6 +2,7 @@ using System;
 using RTT.Core;
 using RTT.Core.Events;
 using RTT.Data;
+using RTT.Gameplay.Commands;
 using RTT.Gameplay.Inputs;
 using UnityEngine;
 
@@ -37,6 +38,14 @@ namespace RTT.Gameplay.Units
         [Tooltip("技能冷却表，留空时在 Awake 中从同物体获取。")]
         private HeroSkillCooldowns _cooldowns;
 
+        [SerializeField]
+        [Tooltip("指令执行器，留空时在 Awake 中从同物体获取。")]
+        private CommandExecutor _executor;
+
+        [SerializeField]
+        [Tooltip("搬运状态；没有该组件的英雄按“永不搬运”处理。留空时在 Awake 中从同物体获取。")]
+        private HeroCarryState _carryState;
+
         [Header("瞄准射线")]
         [SerializeField]
         [Min(1f)]
@@ -46,6 +55,7 @@ namespace RTT.Gameplay.Units
         private readonly SkillTargetResolver _resolver = new SkillTargetResolver();
 
         private HeroUnit _hero;
+        private HeroMotor _motor;
         private SkillType _activeSkill;
         private SkillTargetContext _currentTarget;
         private EventSubscription<HeroSwitchedEvent> _heroSwitchedSub;
@@ -68,9 +78,12 @@ namespace RTT.Gameplay.Units
         private void Awake()
         {
             _hero = GetComponent<HeroUnit>();
+            _motor = GetComponent<HeroMotor>();
             if (_input == null) _input = FindObjectOfType<PlayerInput>();
             if (_selection == null) _selection = FindObjectOfType<HeroSelectionManager>();
             if (_cooldowns == null) _cooldowns = GetComponent<HeroSkillCooldowns>();
+            if (_executor == null) _executor = GetComponent<CommandExecutor>();
+            if (_carryState == null) _carryState = GetComponent<HeroCarryState>();
 
             // 层掩码只能在 Awake 及之后解析（构造期调 NameToLayer 会抛 UnityException），
             // 必须先于下面的 HasValidMask 自检。
@@ -78,9 +91,13 @@ namespace RTT.Gameplay.Units
 
             string missing = null;
             if (_hero == null || _hero.Config == null) missing = "HeroUnit / HeroConfigSO";
+            else if (_motor == null) missing = "HeroMotor";
             else if (_input == null) missing = "PlayerInput";
             else if (_selection == null) missing = "HeroSelectionManager";
             else if (_cooldowns == null) missing = "HeroSkillCooldowns";
+            else if (_executor == null) missing = "CommandExecutor";
+            else if (_carryState == null && _hero.Config.TryGetSkill(SkillType.CarryCorpse, out _))
+                missing = "HeroCarryState（拥有藏尸技能必须挂载到英雄根节点）";
             else if (!_resolver.HasValidMask) missing = "Ground / Enemy / Corpse / Bush 层配置";
 
             if (missing != null)
@@ -125,10 +142,20 @@ namespace RTT.Gameplay.Units
             int slot = _input.SkillSlotPressed;
             if (slot < 0) return;
 
-            if (!TryGetSlotSkill(slot, out SkillType skill))
+            if (!TryGetSlotConfig(slot, out SkillConfigSO config))
             {
                 PublishFailed(SkillType.None, CommandFailReason.HeroUnavailable);
                 Debug.LogWarning($"[SkillTargeting] {_hero.Id} 没有配置第 {slot + 1} 个技能，请检查 HeroConfigSO 的技能列表。");
+                return;
+            }
+
+            SkillType skill = config.Skill;
+
+            // 搬运尸体时，只有配置了 UsableWhileCarrying 的技能能进入瞄准（藏尸技能自身用于放下）。
+            if (_carryState != null && _carryState.IsCarrying && !config.UsableWhileCarrying)
+            {
+                PublishFailed(skill, CommandFailReason.HeroUnavailable);
+                Debug.Log($"[SkillTargeting] {_hero.Id} 正在搬运尸体，无法使用 {skill}。");
                 return;
             }
 
@@ -142,18 +169,18 @@ namespace RTT.Gameplay.Units
             EnterTargeting(skill);
         }
 
-        /// <summary>槽位 → 技能。映射来自英雄配置的技能列表顺序，代码里不写死"Q 就是暗杀"。</summary>
-        private bool TryGetSlotSkill(int slot, out SkillType skill)
+        /// <summary>槽位 → 技能配置。映射来自英雄配置的技能列表顺序，代码里不写死"Q 就是暗杀"。</summary>
+        private bool TryGetSlotConfig(int slot, out SkillConfigSO config)
         {
-            skill = SkillType.None;
+            config = null;
 
             var skills = _hero.Config.Skills;
             if (slot < 0 || slot >= skills.Count) return false;
 
-            SkillConfigSO config = skills[slot];
-            if (config == null || !config.IsConfigured) return false;
+            SkillConfigSO candidate = skills[slot];
+            if (candidate == null || !candidate.IsConfigured) return false;
 
-            skill = config.Skill;
+            config = candidate;
             return true;
         }
 
@@ -196,10 +223,22 @@ namespace RTT.Gameplay.Units
             SkillType skill = _activeSkill;
             SkillTargetContext context = _currentTarget;
 
-            // 确认即视为释放：本阶段还没有指令接管，"进入冷却"只能发生在这里，
-            // 否则"冷却中按 Q 无法进入瞄准"这条验收根本没法复现。
-            // Task 3 指令接管后，冷却起点搬进指令的 Execute，本行移除。
-            _cooldowns.TryBeginCooldown(skill);
+            if (!SkillCommandFactory.TryCreate(
+                    _hero, _motor, _cooldowns, _carryState, context,
+                    out ICommand command, out CommandFailReason reason))
+            {
+                PublishFailed(skill, reason);
+                Debug.Log($"[SkillTargeting] {_hero.Id} 无法执行 {skill}：{reason}。");
+                return;
+            }
+
+            // 冷却已搬进指令的 Execute：只有指令真正开始执行才消耗冷却。
+            if (!_executor.TryIssue(command))
+            {
+                PublishFailed(skill, CommandFailReason.PathNotFound);
+                Debug.Log($"[SkillTargeting] {_hero.Id} 的 {skill} 指令未能下达（执行器校验失败）。");
+                return;
+            }
 
             StopTargeting(true, "确认目标");
             TargetConfirmed?.Invoke(context);
@@ -210,13 +249,24 @@ namespace RTT.Gameplay.Units
         private void UpdateHoverTarget()
         {
             if (!_input.HasPointerRay ||
-                !_resolver.TryResolve(_input.PointerRay, _rayLength, _hero.Id, _activeSkill, out SkillTargetContext target))
+                !_resolver.TryResolve(_input.PointerRay, _rayLength, _hero.Id, _activeSkill, out SkillTargetContext target) ||
+                !IsTargetKindAccepted(target.Kind))
             {
                 _currentTarget = default;
                 return;
             }
 
             _currentTarget = target;
+        }
+
+        /// <summary>
+        /// 当前技能能接受的目标类型。不合法的目标直接视为无目标，准星不会亮。
+        /// 规则本体收在 <see cref="SkillTargetRules"/>：技能变多时这里不必再长 switch。
+        /// </summary>
+        private bool IsTargetKindAccepted(SkillTargetKind kind)
+        {
+            bool isCarrying = _carryState != null && _carryState.IsCarrying;
+            return SkillTargetRules.Accepts(_activeSkill, kind, isCarrying);
         }
 
         private void StopTargeting(bool consumePointer, string reason = null)

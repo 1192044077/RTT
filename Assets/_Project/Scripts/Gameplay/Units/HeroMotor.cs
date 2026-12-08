@@ -28,6 +28,7 @@ namespace RTT.Gameplay.Units
 
         private NavMeshAgent _agent;
         private StanceType _stance = StanceType.Standing;
+        private float _speedMultiplier = 1f;
         private bool _warnedOffNavMesh;
 
         /// <summary>所属英雄。</summary>
@@ -125,6 +126,17 @@ namespace RTT.Gameplay.Units
             Debug.LogWarning($"[HeroMotor] {name} 的 NavMeshAgent 不在 NavMesh 上，移动指令被忽略。请把英雄放到烘焙好的蓝色区域内。", this);
         }
 
+        /// <summary>
+        /// 设置移速倍率（携带尸体时由 <see cref="HeroCarryState"/> 下调，放下后恢复 1）。
+        /// 立即作用于当前路径，不需要等下一次 MoveTo。
+        /// </summary>
+        public void SetSpeedMultiplier(float multiplier)
+        {
+            _speedMultiplier = Mathf.Max(0f, multiplier);
+
+            if (_agent != null && _agent.hasPath) _agent.speed = ResolveSpeed();
+        }
+
         /// <summary>切换姿态。变化时广播 <see cref="StanceChangedEvent"/>。</summary>
         public void SetStance(StanceType stance)
         {
@@ -193,8 +205,11 @@ namespace RTT.Gameplay.Units
         {
             HeroConfigSO config = _hero.Config;
 
-            if (IsSprinting) return config.SprintSpeed;
-            return _stance == StanceType.Crouching ? config.CrouchSpeed : config.WalkSpeed;
+            float baseSpeed = IsSprinting
+                ? config.SprintSpeed
+                : (_stance == StanceType.Crouching ? config.CrouchSpeed : config.WalkSpeed);
+
+            return baseSpeed * _speedMultiplier;
         }
 
         /// <summary>

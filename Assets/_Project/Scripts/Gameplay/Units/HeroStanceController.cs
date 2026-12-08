@@ -22,6 +22,7 @@ namespace RTT.Gameplay.Units
 
         private HeroUnit[] _heroes;
         private HeroMotor[] _motors;
+        private HeroCarryState[] _carryStates;
 
         private void Awake()
         {
@@ -44,12 +45,14 @@ namespace RTT.Gameplay.Units
             int count = _selection.Heroes.Count;
             _heroes = new HeroUnit[count];
             _motors = new HeroMotor[count];
+            _carryStates = new HeroCarryState[count];
 
             for (int i = 0; i < count; i++)
             {
                 HeroUnit hero = _selection.Heroes[i];
                 _heroes[i] = hero;
                 _motors[i] = hero != null ? hero.GetComponent<HeroMotor>() : null;
+                _carryStates[i] = hero != null ? hero.GetComponent<HeroCarryState>() : null;
 
                 if (hero != null && _motors[i] == null)
                 {
@@ -62,12 +65,33 @@ namespace RTT.Gameplay.Units
         {
             if (!_input.ToggleStancePressed) return;
 
-            HeroMotor motor = FindMotor(_selection.CurrentHero);
+            HeroUnit current = _selection.CurrentHero;
+            HeroMotor motor = FindMotor(current);
             if (motor == null) return;
+
+            // 搬运尸体时按 C 视为"放下并蹲下"：先就地放下（在草丛里就顺势藏起来），再进入蹲伏。
+            HeroCarryState carry = FindCarryState(current);
+            if (carry != null && carry.IsCarrying)
+            {
+                carry.DropAtCurrentPosition();
+                motor.SetStance(StanceType.Crouching);
+                return;
+            }
 
             motor.SetStance(motor.Stance == StanceType.Standing
                 ? StanceType.Crouching
                 : StanceType.Standing);
+        }
+
+        private HeroCarryState FindCarryState(HeroUnit hero)
+        {
+            if (hero == null) return null;
+
+            for (int i = 0; i < _heroes.Length; i++)
+            {
+                if (_heroes[i] == hero) return _carryStates[i];
+            }
+            return null;
         }
 
         private HeroMotor FindMotor(HeroUnit hero)

@@ -21,7 +21,7 @@ namespace RTT.AI.StateMachine
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NavMeshAgent))]
-    public sealed class GuardController : MonoBehaviour, IEnemyTarget
+    public sealed class GuardController : MonoBehaviour, IAssassinTarget
     {
         // 到达判定的速度阈值（米/秒）与方向退化阈值，属实现细节，不作为玩法参数暴露。
         private const float ArriveVelocityEpsilon = 0.01f;
@@ -109,6 +109,9 @@ namespace RTT.AI.StateMachine
 
         /// <summary>守卫编号；没有视觉传感器时返回 <see cref="GuardIds.None"/>。</summary>
         public int GuardId => _vision != null ? _vision.GuardId : GuardIds.None;
+
+        /// <summary>当前世界坐标（暗杀指令每帧读取，用于动态追踪巡逻中的守卫）。</summary>
+        public Vector3 Position => transform.position;
 
         /// <summary>agent 是否就绪（存在、启用、且已落在 NavMesh 上）。</summary>
         public bool IsReadyToMove => _agent != null && _agent.isActiveAndEnabled && _agent.isOnNavMesh;

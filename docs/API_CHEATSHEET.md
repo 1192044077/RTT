@@ -1,0 +1,219 @@
+# API_CHEATSHEET.md — Phase 1/2 对外接口速查
+
+> **用途**：新阶段联调旧模块时**只读本文件，不读实现**（遵循 `AGENTS.md §6` 读取约束）。
+> 内容为源码公开签名摘录（2026-12-08 抽取），不含实现细节。只列"能被外部调用/依赖"的部分，私有实现与 Debug 工具不在此列。
+> 如与实际源码不符，以源码为准并**回写本文件**（仍属覆盖式更新）。
+
+---
+
+## 0. Core（`RTT.Core` / `RTT.Core.Events`）
+
+### GameLayers（static，⚠ 只能在 `Awake` 及之后访问）
+```
+const string GroundName/ObstacleName/BushName/HeroName/EnemyName/CorpseName
+static readonly int Ground(3) / Obstacle(6) / Bush(7) / Hero(8) / Enemy(9) / Corpse(10)
+static readonly int GroundMask / ObstacleMask / BushMask / HeroMask / EnemyMask / CorpseMask
+static readonly int UnitMask        // Hero | Enemy | Corpse
+static readonly int OccluderMask    // 仅 Obstacle
+static readonly int GroundClickMask // 地面点选
+static readonly int MissingLayerCount;  static bool IsComplete
+```
+
+### Enums（均 `: byte`）
+```
+HeroId       { Blade=0, Crow=1 }                  HeroIds.Count = 2
+StanceType   { Standing, Crouching }
+CommandStatus{ Idle, Running, Succeeded, Failed, Cancelled }  + IsFinished() 扩展
+GuardStateType { Patrol, Suspicious, Alert, Dead }
+SoundType    { Footstep, StoneThrow, Gunshot }
+SkillType    { None=0, Assassinate, CarryCorpse, ThrowStone, RangedKill }   SkillTypes.Count = 5
+CommandFailReason { None, NoTarget, InvalidTarget, TargetDead, OutOfRange,
+                    OnCooldown, LineOfSightBlocked, PathNotFound, HeroUnavailable }
+GuardIds.None = -1        GuardAwareness.Max = 100f        GuardAwareness.Normalize(float) -> [0,1]
+```
+
+### EventBus（static，`T : struct`）
+```
+EventSubscription<T> Subscribe<T>(Action<T> handler)
+void Unsubscribe<T>(Action<T> handler)
+void Publish<T>(in T evt)
+int  GetSubscriberCount<T>()
+void ClearAll()                       // SubsystemRegistration 时自动调用
+struct EventSubscription<T> : IDisposable { bool IsActive; void Dispose(); }  // 可变 struct
+```
+
+### 跨程序集契约（Gameplay / AI 互不引用，全靠它们）
+```
+IStealthTarget   { HeroId Id; Vector3 FocusPosition; bool IsHidden; bool IsCrouching; }
+IEnemyTarget     { int GuardId; bool IsDead; }
+IAssassinTarget  : IEnemyTarget { Vector3 Position; void Kill(HeroId killer); }
+ICarryableCorpse { Vector3 Position; bool IsHidden; Transform Transform;
+                   void MarkHidden(bool hidden = true); void SetCarried(bool carried); }
+ICorpseTarget    { Vector3 Position; bool IsHidden; bool IsInvestigated;
+                   void MarkInvestigated(); }            // AI 命名空间
+```
+
+### 注册表
+```
+StealthTargetRegistry : Capacity / Count / Register / Unregister / Clear / 索引访问
+CorpseRegistry        : Capacity=8 / Count / Get(int) / Register / Unregister / Clear
+```
+
+---
+
+## 1. Data（`RTT.Data`，全部 `ScriptableObject`，只读属性）
+
+```
+CameraConfigSO : PanSpeed 18 | ZoomSensitivity 2.5 | MinDistance 10 | MaxDistance 30
+                 DefaultDistance 18 | ZoomSmoothTime 0.12 | DragRotateDegreesPerPixel 0.25
+                 PitchAngle 45 | BoundsMinXZ | BoundsMaxXZ | BoundsXZ(Rect) | ClampToBounds(Vector3)
+HeroConfigSO   : Id | WalkSpeed | CrouchSpeed | SprintSpeed | TurnAngularSpeed
+                 DoubleClickWindow 0.3 | DoubleClickMaxDistance 0.5 | SprintNoiseRadius
+                 Skills(SkillConfigSO[]) | TryGetSkill(SkillType, out SkillConfigSO)
+GuardConfigSO  : MoveSpeed 1.7 | TurnSpeedDegrees 240 | ArriveTolerance 0.15
+GuardPerceptionConfigSO : FieldAngleDegrees 70 | HalfFieldAngleDegrees | SolidRange 7 | DashedRange 14
+                 RaySampleCount 36 | AwarenessGainPerSecond 60 | AwarenessDecayPerSecond 20
+                 AwarenessFarGainMultiplier 0.35 | BushPointBlankRange 1.5
+                 HearingPathLengthMultiplier 1.3 | AimWindupSeconds 0.65
+                 AlertStandDownAwareness 25 | InvestigateLookSeconds 3.5
+                 InvestigateLookSweepDegrees 60 | CorpseAwareness 50
+SkillConfigSO  : Skill | CastRange | CooldownSeconds | WindupSeconds | NoiseRadius
+                 RequiresLineOfSight | CarrySpeedMultiplier | CarryOffset | UsableWhileCarrying
+                 IsSilent | IsConfigured
+ShadowModeConfigSO : TimeScale 0.5 | IsRealtime
+```
+
+---
+
+## 2. Gameplay（`RTT.Gameplay.*`）
+
+### Inputs
+```
+PlayerInput（[DefaultExecutionOrder(-100)]，唯一读 Input 的地方）
+  MoveAxis(Vector2,已归一) | ZoomDelta | RotateDragDelta | SelectSlot(int)
+  CyclePressed | PrimaryPressed | SecondaryPressed | ToggleStancePressed
+  SkillSlotPressed(int, Q=0/E=1) | CancelPressed | PointerRay | HasPointerRay
+```
+键位：WASD 平移 / 滚轮缩放 / 中键拖拽旋转 / 1、2、Tab 选人 / 左键确认 / 右键下令 / C 姿态 / Q、E 技能 / Esc 取消。
+
+### Units
+```
+HeroUnit          : Id | Config | HitCollider
+HeroMotor         : Hero | Id | Stance | IsSprinting | IsMoving | IsReadyToMove | Destination
+                    MoveTo(Vector3, bool sprint) | Stop() | SetSpeedMultiplier(float)
+                    SetStance(StanceType) | HasArrived(Vector3) | IsPathUnreachable()
+                    // 姿态真值唯一来源；冲刺自动站起
+HeroStealthState  : IsInBush | IsHidden | Id | FocusPosition | IsCrouching   (IStealthTarget)
+HeroSelectionManager : CurrentHero | HasSelection | CurrentHeroId | Heroes(IReadOnlyList<HeroUnit>)
+HeroStanceController : （场景级，C 键，无公开成员）
+HeroSkillCooldowns   : Hero(HeroId) | HasSkill | IsReady | GetRemaining | GetDuration
+                       GetConfig(SkillType) | TryBeginCooldown(SkillType)
+HeroCarryState       : IsCarrying | CarriedCorpse
+                       BeginCarry(ICarryableCorpse, SkillConfigSO)
+                       DropAt(Vector3, bool hideInBush) | DropAtCurrentPosition()
+```
+
+### 技能瞄准
+```
+SkillTargetKind   : None / Enemy / Corpse / Bush / Ground
+SkillTargetContext{ HeroId Hero; SkillType Skill; SkillTargetKind Kind; Vector3 Position;
+                    int TargetGuardId; Collider TargetCollider; bool IsValid; bool HasUnitTarget; }
+SkillTargetingState（static）: IsActive | IsPointerConsumedThisFrame
+                               Enter() | Exit() | ConsumePointerThisFrame()
+SkillTargetResolver: ctor() → Initialize()（必须由宿主 Awake 调）
+                     HasValidMask | Reset()
+                     TryResolve(in Ray ray, float maxDistance, HeroId, SkillType, out SkillTargetContext)
+SkillTargetingController: IsTargeting | ActiveSkill | CurrentTarget
+                          event Action<SkillTargetContext> TargetConfirmed
+```
+
+### Commands
+```
+ICommand { HeroId Hero; CommandPreviewData Preview; bool CanExecute(); void Execute();
+           CommandStatus Tick(float dt); void Cancel(); }
+  // Cancel 仅表示"被主动中断"（替换/禁用/取消）；Succeeded/Failed 由实现方在 Tick 返回前自行收尾
+CommandPreviewData(readonly struct) { HasTarget; ExecutorPosition; TargetPosition; static None }
+CommandExecutor : CurrentCommand | HasCommand | Status | Hero(HeroUnit)
+                  TryIssue(ICommand) | CancelCurrentCommand()   // 先校验后才取消旧指令
+
+MoveCommand(HeroMotor motor, Vector3 destination, bool sprint)
+AssassinateCommand(HeroMotor, HeroSkillCooldowns, SkillConfigSO, IAssassinTarget, HeroId)
+CarryCorpseCommand(HeroMotor, HeroSkillCooldowns, SkillConfigSO, ICarryableCorpse, HeroCarryState, HeroId)
+DropCorpseCommand(HeroMotor, HeroSkillCooldowns, HeroCarryState, Vector3 dropPoint, bool hideInBush, HeroId)
+
+SkillCommandFactory.TryCreate(HeroUnit, HeroMotor, HeroSkillCooldowns, HeroCarryState,
+                              in SkillTargetContext, out ICommand, out CommandFailReason)
+```
+
+### Camera
+```
+RtsCameraController : CurrentYaw | CurrentDistance | Config
+```
+
+---
+
+## 3. AI（`RTT.AI.*`）
+
+```
+VisionSensor : GuardId | Awareness | HasVisibleTarget | VisibleTarget
+               HasVisibleCorpse | VisibleCorpse | Fan | EyePosition | Config
+               SetAwarenessFloor(float)          // 尸体调查用警戒下限
+HearingSensor: HasHeardSound | LastHeardPosition | LastHeardType | LastHeardTime | Config
+               TryConsumeHeardSound(out Vector3 position, out SoundType type)
+
+GuardController : Agent | Vision | Hearing | Config | Perception | Awareness(G/O)
+                  CanEscalateToAlert | IsDead | InitialYaw | InitialPosition
+                  WaypointCount | CurrentState | GuardId | Position | IsReadyToMove
+                  GetWaypoint(int)
+                  FaceYaw(float) | FaceTowards(Vector3) | IsFacingYaw(float, float tol)
+                  MoveTo(Vector3) | Stop() | HasArrived(Vector3) | IsPathUnreachable() | IsStalled
+                  SuppressAlert(float seconds) | RequestInvestigation(Vector3)
+                  TryConsumeInvestigateRequest(out Vector3) | Kill(HeroId killer)
+
+GuardStateMachine(GuardController owner) : CurrentType | IsActive
+                  Register(GuardStateType, IGuardState) | Enter(GuardStateType) | Exit()
+                  ForceTransition(GuardStateType) | Tick(float dt)
+
+IGuardState { void Enter(GuardController owner);
+              GuardStateType Tick(GuardController owner, float deltaTime);
+              void Exit(GuardController owner); }     // Tick 只报意图
+GuardWaypoint(struct) { Position; WaitSeconds; LookEuler; }   // LookEuler==0 → 朝下一站
+
+CorpseInteractable : IsCorpse | Position | IsHidden | IsInvestigated | Transform
+                     EnableCorpse() | MarkHidden(bool) | MarkInvestigated() | SetCarried(bool)
+```
+
+---
+
+## 4. Presentation（只订阅、不反向依赖）
+
+`HeroSelectionFeedback` / `HeroBodyFeedback` / `MoveMarkerFeedback` / `VisionConeRenderer` /
+`GuardStatusPresenter` / `SoundPulseFeedback` — 均无对外 API，新功能只需**发事件**即可。
+
+---
+
+## 5. 事件字段总表（定义于 `RTT.Core.Events`，不得引用 Gameplay/AI 类型）
+
+```
+HeroSwitchedEvent(Previous, Current)                      // HeroId
+StanceChangedEvent(Hero, Previous, Current)               // StanceType
+HeroArrivedEvent(Hero, Position)
+HeroStealthChangedEvent(Hero, IsInBush, IsHidden)
+HeroKilledEvent(Hero, Position, KillerGuardId)
+
+CommandStartedEvent(Hero, TargetPosition)
+CommandFinishedEvent(Hero, Status, LastPosition)
+CommandFailedEvent(Hero, Skill, Reason, TargetPosition, TargetGuardId)
+
+SoundEmittedEvent(Position, Radius, Type)
+GuardAwarenessChangedEvent(GuardId, Previous, Current) + Normalized
+GuardStateChangedEvent(GuardId, Previous, Current)     // GuardStateType
+GuardKilledEvent(GuardId, Position, Killer)            // Killer: HeroId
+
+SkillCooldownUpdatedEvent(Hero, Skill, Remaining, Duration) + Normalized/IsReady
+SkillTargetingChangedEvent(Hero, Skill, IsTargeting)
+
+ShadowModeToggledEvent(Enabled, TimeScale)
+ShadowCommandQueuedEvent(Hero, Skill, TargetPosition, TargetGuardId, ReplacesExisting)
+ShadowCommandClearedEvent(Hero, AllCleared)
+```

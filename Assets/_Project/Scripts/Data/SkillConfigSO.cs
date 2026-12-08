@@ -49,6 +49,26 @@ namespace RTT.Data
         [Tooltip("是否要求施法者与目标之间无 Obstacle 遮挡。飞刀 / 吹箭必须开启；近战与投石关闭。")]
         private bool _requiresLineOfSight;
 
+        [SerializeField]
+        [Min(0f)]
+        [Tooltip("视线端点高度，米。仅要求视线的技能使用：从双方脚底各自抬高该值再连线，" +
+                 "否则从脚底连脚底会被台阶与矮掩体误判成遮挡。约等于胸口高度。")]
+        private float _aimHeight = 1.1f;
+
+        [Header("藏尸（仅 CarryCorpse 使用）")]
+        [SerializeField]
+        [Range(0.1f, 1f)]
+        [Tooltip("搬运尸体时的移速倍率（相对站立速度）。0.55 表示降到 55%。")]
+        private float _carrySpeedMultiplier = 0.55f;
+
+        [SerializeField]
+        [Tooltip("被扛尸体相对英雄的本地偏移（背后锚点）。Y 会被贴到英雄脚底高度。")]
+        private Vector3 _carryOffset = new Vector3(0f, 0f, -0.9f);
+
+        [SerializeField]
+        [Tooltip("搬运尸体期间该技能是否仍可使用。藏尸技能自身为 true（用于放下），暗杀必须为 false。")]
+        private bool _usableWhileCarrying;
+
         public SkillType Skill => _skillType;
         public float CastRange => _castRange;
         public float CooldownSeconds => _cooldownSeconds;
@@ -58,6 +78,18 @@ namespace RTT.Data
         public float NoiseRadius => _noiseRadius;
 
         public bool RequiresLineOfSight => _requiresLineOfSight;
+
+        /// <summary>视线校验时双方各自抬高的高度，米（脚底 → 胸口）。</summary>
+        public float AimHeight => _aimHeight;
+
+        /// <summary>搬运尸体时的移速倍率（相对站立速度）。</summary>
+        public float CarrySpeedMultiplier => _carrySpeedMultiplier;
+
+        /// <summary>被扛尸体相对英雄的本地偏移（背后锚点）。</summary>
+        public Vector3 CarryOffset => _carryOffset;
+
+        /// <summary>搬运尸体期间该技能是否仍可使用（藏尸技能自身为 true）。</summary>
+        public bool UsableWhileCarrying => _usableWhileCarrying;
 
         /// <summary>是否为静音技能，省去调用方反复写半径比较。</summary>
         public bool IsSilent => _noiseRadius <= 0f;
@@ -72,6 +104,8 @@ namespace RTT.Data
             _cooldownSeconds = Mathf.Max(0f, _cooldownSeconds);
             _windupSeconds = Mathf.Max(0f, _windupSeconds);
             _noiseRadius = Mathf.Max(0f, _noiseRadius);
+            _aimHeight = Mathf.Max(0f, _aimHeight);
+            _carrySpeedMultiplier = Mathf.Clamp(_carrySpeedMultiplier, 0.1f, 1f);
         }
     }
 }

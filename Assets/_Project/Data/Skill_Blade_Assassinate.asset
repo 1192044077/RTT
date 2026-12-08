@@ -18,3 +18,6 @@ MonoBehaviour:
   _windupSeconds: 0.25
   _noiseRadius: 0
   _requiresLineOfSight: 0
+  _carrySpeedMultiplier: 0.55
+  _carryOffset: {x: 0, y: 0, z: -0.9}
+  _usableWhileCarrying: 0

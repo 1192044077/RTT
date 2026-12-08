@@ -783,6 +783,8 @@ MonoBehaviour:
   _input: {fileID: 663807109}
   _selection: {fileID: 207161954}
   _cooldowns: {fileID: 0}
+  _executor: {fileID: 0}
+  _carryState: {fileID: 0}
   _rayLength: 200
 --- !u!114 &533269152
 MonoBehaviour:
@@ -2944,6 +2946,7 @@ GameObject:
   - component: {fileID: 2068195470}
   - component: {fileID: 2068195472}
   - component: {fileID: 2068195471}
+  - component: {fileID: 2068195473}
   m_Layer: 8
   m_HasEditorInfo: 1
   m_Name: Hero_Blade
@@ -3182,6 +3185,8 @@ MonoBehaviour:
   _input: {fileID: 663807109}
   _selection: {fileID: 207161954}
   _cooldowns: {fileID: 0}
+  _executor: {fileID: 0}
+  _carryState: {fileID: 0}
   _rayLength: 200
 --- !u!114 &2068195472
 MonoBehaviour:
@@ -3196,6 +3201,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _hero: {fileID: 0}
+--- !u!114 &2068195473
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2068195459}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f8403a052a840209088c6cd4f9d9155, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _hero: {fileID: 0}
+  _motor: {fileID: 0}
+  _stealth: {fileID: 0}
 --- !u!1001 &2145069077156105357
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3207,6 +3227,10 @@ PrefabInstance:
     - target: {fileID: 1634019284584003685, guid: 874a0608f0180c949809e5c0b94f71b1, type: 3}
       propertyPath: m_Name
       value: Ghost
+      objectReference: {fileID: 0}
+    - target: {fileID: 1634019284584003685, guid: 874a0608f0180c949809e5c0b94f71b1, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 9096245746816402686, guid: 874a0608f0180c949809e5c0b94f71b1, type: 3}
       propertyPath: m_LocalPosition.x
