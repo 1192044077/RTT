@@ -233,7 +233,8 @@ namespace RTT.Gameplay.Units
             }
 
             // 冷却已搬进指令的 Execute：只有指令真正开始执行才消耗冷却。
-            if (!_executor.TryIssue(command))
+            // 影子模式下这里只入槽（英雄原地待命），按 Enter 同步时才真正下发、才起冷却。
+            if (!ShadowModeManager.Submit(_hero.Id, skill, context.TargetGuardId, command, _executor))
             {
                 PublishFailed(skill, CommandFailReason.PathNotFound);
                 Debug.Log($"[SkillTargeting] {_hero.Id} 的 {skill} 指令未能下达（执行器校验失败）。");

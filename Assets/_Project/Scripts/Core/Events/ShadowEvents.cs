@@ -32,7 +32,7 @@ namespace RTT.Core.Events
     {
         public readonly HeroId Hero;
 
-        /// <summary>排队的技能类型，不可能是 <see cref="SkillType.None"/>。</summary>
+        /// <summary>排队的技能类型；移动指令为 <see cref="SkillType.None"/>。</summary>
         public readonly SkillType Skill;
 
         /// <summary>下达瞬间的目标世界坐标；对单位目标指令只是一份快照，执行时以引用为准重新取位。</summary>

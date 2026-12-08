@@ -168,7 +168,13 @@ namespace RTT.Gameplay.Commands
             _lastClickPosition = navHit.position;
             _lastClickHero = binding.Motor.Id;
 
-            binding.Executor.TryIssue(new MoveCommand(binding.Motor, navHit.position, isDoubleClick));
+            // 影子模式下这条指令只会入槽（英雄原地待命），按 Enter 才真正下发。
+            ShadowModeManager.Submit(
+                binding.Motor.Id,
+                SkillType.None,
+                GuardIds.None,
+                new MoveCommand(binding.Motor, navHit.position, isDoubleClick),
+                binding.Executor);
         }
 
         private int IndexOf(HeroUnit hero)

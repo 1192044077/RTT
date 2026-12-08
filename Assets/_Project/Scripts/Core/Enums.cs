@@ -133,6 +133,12 @@ namespace RTT.Core
 
         /// <summary>英雄已阵亡或缺少必要的技能组件。</summary>
         HeroUnavailable = 8,
+
+        /// <summary>
+        /// 影子模式同步执行时该指令已失效（目标已死亡、离开射程或被遮挡），因此没有下发。
+        /// 与 <see cref="TargetDead"/> 区分开：失效也可能是"走远了"，提示文案不一样。
+        /// </summary>
+        StaleCommand = 9,
     }
 
     /// <summary>

@@ -29,6 +29,8 @@ namespace RTT.Gameplay.Inputs
         private bool _secondaryPressed;
         private bool _toggleStancePressed;
         private bool _cancelPressed;
+        private bool _toggleShadowPressed;
+        private bool _confirmPressed;
         private Vector3 _lastMousePosition;
         private Ray _pointerRay;
         private bool _hasPointerRay;
@@ -68,6 +70,12 @@ namespace RTT.Gameplay.Inputs
 
         /// <summary>本帧是否按下 Esc。用于取消技能瞄准态（以及后续取消影子指令）。</summary>
         public bool CancelPressed => _cancelPressed;
+
+        /// <summary>本帧是否按下 Shift（开关影子模式）。左右 Shift 都认。</summary>
+        public bool ToggleShadowPressed => _toggleShadowPressed;
+
+        /// <summary>本帧是否按下 Enter（影子模式同步执行）。主键盘与小键盘都认。</summary>
+        public bool ConfirmPressed => _confirmPressed;
 
         /// <summary>本帧烘焙好的鼠标射线；使用前先检查 <see cref="HasPointerRay"/>。</summary>
         public Ray PointerRay => _pointerRay;
@@ -160,6 +168,11 @@ namespace RTT.Gameplay.Inputs
             _secondaryPressed = Input.GetMouseButtonDown(1);
             _toggleStancePressed = Input.GetKeyDown(KeyCode.C);
             _cancelPressed = Input.GetKeyDown(KeyCode.Escape);
+
+            // 影子模式：Shift 开关、Enter 同步。左右 Shift / 主键盘与小键盘 Enter 都认，
+            // 免得玩家按了另一半键盘以为功能坏了。
+            _toggleShadowPressed = Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift);
+            _confirmPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
         }
 
         private void SamplePointer()

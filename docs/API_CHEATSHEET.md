@@ -93,8 +93,9 @@ PlayerInput（[DefaultExecutionOrder(-100)]，唯一读 Input 的地方）
   MoveAxis(Vector2,已归一) | ZoomDelta | RotateDragDelta | SelectSlot(int)
   CyclePressed | PrimaryPressed | SecondaryPressed | ToggleStancePressed
   SkillSlotPressed(int, Q=0/E=1) | CancelPressed | PointerRay | HasPointerRay
+  ToggleShadowPressed(Shift) | ConfirmPressed(Enter)
 ```
-键位：WASD 平移 / 滚轮缩放 / 中键拖拽旋转 / 1、2、Tab 选人 / 左键确认 / 右键下令 / C 姿态 / Q、E 技能 / Esc 取消。
+键位：WASD 平移 / 滚轮缩放 / 中键拖拽旋转 / 1、2、Tab 选人 / 左键确认 / 右键下令 / C 姿态 / Q、E 技能 / Esc 取消 / Shift 影子模式 / Enter 同步执行。
 
 ### Units
 ```
@@ -147,6 +148,15 @@ SkillTargetRules(static, internal) : Accepts(SkillType, SkillTargetKind, bool is
 
 SkillCommandFactory.TryCreate(HeroUnit, HeroMotor, HeroSkillCooldowns, HeroCarryState,
                               in SkillTargetContext, out ICommand, out CommandFailReason)
+
+ShadowModeManager : Instance(static) | IsActive | QueuedCount
+                    Submit(HeroId, SkillType, int targetGuardId, ICommand, CommandExecutor) → bool   // static
+                      // 未开启影子模式 → 直接 executor.TryIssue；开启 → 入槽待命（英雄原地不动）
+ShadowCommandQueue : Count | HasAny
+                     TrySet(HeroId, in Entry, out bool replaced) | TryTake | TryPeek | Clear(HeroId) | ClearAll()
+ShadowCommandQueue.Entry{ ICommand Command; SkillType Skill; Vector3 TargetPosition; int TargetGuardId; }
+ShadowHeroRoster : Build(HeroSelectionManager) | Find(HeroId) | DrawQueuedLinks(queue)   // 英雄 → Motor/Executor 绑定表
+ShadowSyncExecutor(static, internal) : ExecuteAll(queue, roster) → int   // 同帧批量下发；失效指令发 StaleCommand 并跳过
 ```
 
 ### Camera
