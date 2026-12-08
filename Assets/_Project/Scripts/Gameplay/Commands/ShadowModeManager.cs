@@ -40,6 +40,8 @@ namespace RTT.Gameplay.Commands
         private readonly ShadowCommandQueue _queue = new ShadowCommandQueue();
         private readonly ShadowHeroRoster _roster = new ShadowHeroRoster();
 
+        private EventSubscription<GuardStateChangedEvent> _guardStateSub;
+
         private bool _isActive;
 
         /// <summary>当前场景的影子模式管理器；没有挂载时为 null（此时 <see cref="Submit"/> 退化为直接下发）。</summary>
@@ -75,8 +77,17 @@ namespace RTT.Gameplay.Commands
             _roster.Build(_selection);
         }
 
+        private void OnEnable()
+        {
+            // 规划期被发现的"安全阀"（SYSTEM_SPEC 4.3-4）。用事件而不是每帧轮询守卫：
+            // Alert 是一次性的状态跃迁，事件驱动天然只在那一刻触发一次。
+            _guardStateSub = EventBus.Subscribe<GuardStateChangedEvent>(OnGuardStateChanged);
+        }
+
         private void OnDisable()
         {
+            _guardStateSub.Dispose();
+
             // 组件被禁用 / 场景卸载时静默收尾：恢复时间缩放、丢弃待命指令。
             // 这里刻意不广播事件——销毁过程中把事件投给同样在销毁的监听者会引发连锁报错。
             _queue.ClearAll();
@@ -153,6 +164,26 @@ namespace RTT.Gameplay.Commands
 
             EventBus.Publish(new ShadowCommandClearedEvent(hero, false));
             Debug.Log($"[ShadowMode] 已取消 {hero} 的待命指令。");
+        }
+
+        /// <summary>
+        /// 规划期被发现（SYSTEM_SPEC 4.3-4）：任一守卫进入 <see cref="GuardStateType.Alert"/> 就放弃整场规划。
+        /// <para>
+        /// 不做"自动执行剩下的指令"——被发现的瞬间玩家的意图已经作废，强行同步只会把两个英雄
+        /// 送进守卫视野。所以这里只清场、恢复时间流速，把控制权交还玩家处理危机。
+        /// </para>
+        /// </summary>
+        private void OnGuardStateChanged(GuardStateChangedEvent evt)
+        {
+            if (!_isActive) return;
+            if (evt.Current != GuardStateType.Alert) return;
+
+            Debug.LogWarning($"[ShadowMode] 守卫 #{evt.GuardId} 进入 Alert：影子模式强制退出，未执行的待命指令已清空。");
+
+            // 先清队列（广播"整队清空"），再走标准退出路径（恢复 timeScale + 广播开关事件）。
+            // 顺序不能反：SetActive 内部的兜底清理会因为队列已空而提前返回，残影就清不掉了。
+            ClearAllQueued();
+            SetActive(false);
         }
 
         private void SetActive(bool active)

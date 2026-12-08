@@ -12,4 +12,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bc5dbe7680f84298bedee3673a0a0b68, type: 3}
   m_Name: DefaultShadowModeConfig
   m_EditorClassIdentifier: 
-  _timeScale: 0.5
+  _timeScale: 0.3

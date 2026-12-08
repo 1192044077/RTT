@@ -99,9 +99,15 @@ namespace RTT.Gameplay.Commands
                 if (hero == null) continue;
                 if (!queue.TryPeek(hero.Id, out ShadowCommandQueue.Entry entry)) continue;
 
+                // 用指令的 Preview 而不是入槽快照：单位目标指令每帧都重新读目标当前位置
+                // （SYSTEM_SPEC 4.3-1 的"移动目标追踪"），所以这条连线会跟着守卫走。
+                // 它就是"追踪的是引用、不是规划时的旧坐标"的可视化证明。
+                CommandPreviewData preview = entry.Command.Preview;
+                Vector3 targetPosition = preview.HasTarget ? preview.TargetPosition : entry.TargetPosition;
+
                 Gizmos.color = new Color(0.3f, 0.9f, 1f, 0.9f);
-                Gizmos.DrawLine(hero.transform.position, entry.TargetPosition);
-                Gizmos.DrawWireSphere(entry.TargetPosition, 0.3f);
+                Gizmos.DrawLine(hero.transform.position, targetPosition);
+                Gizmos.DrawWireSphere(targetPosition, 0.3f);
             }
         }
     }

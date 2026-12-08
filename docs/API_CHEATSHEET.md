@@ -28,7 +28,8 @@ GuardStateType { Patrol, Suspicious, Alert, Dead }
 SoundType    { Footstep, StoneThrow, Gunshot }
 SkillType    { None=0, Assassinate, CarryCorpse, ThrowStone, RangedKill }   SkillTypes.Count = 5
 CommandFailReason { None, NoTarget, InvalidTarget, TargetDead, OutOfRange,
-                    OnCooldown, LineOfSightBlocked, PathNotFound, HeroUnavailable }
+                    OnCooldown, LineOfSightBlocked, PathNotFound, HeroUnavailable,
+                    StaleCommand }   // 影子模式同步瞬间指令已失效
 GuardIds.None = -1        GuardAwareness.Max = 100f        GuardAwareness.Normalize(float) -> [0,1]
 ```
 
@@ -78,8 +79,8 @@ GuardPerceptionConfigSO : FieldAngleDegrees 70 | HalfFieldAngleDegrees | SolidRa
                  AlertStandDownAwareness 25 | InvestigateLookSeconds 3.5
                  InvestigateLookSweepDegrees 60 | CorpseAwareness 50
 SkillConfigSO  : Skill | CastRange | CooldownSeconds | WindupSeconds | NoiseRadius
-                 RequiresLineOfSight | AimHeight(视线两端抬高,默认1.1m) | CarrySpeedMultiplier
-                 CarryOffset | UsableWhileCarrying | IsSilent | IsConfigured
+                 RequiresLineOfSight | AimHeight(视线两端抬高,默认1.1m) | LosRecoveryTimeoutSeconds(默认2s,0=不重定位)
+                 CarrySpeedMultiplier | CarryOffset | UsableWhileCarrying | IsSilent | IsConfigured
 ShadowModeConfigSO : TimeScale 0.5 | IsRealtime
 ```
 
@@ -108,7 +109,8 @@ HeroStealthState  : IsInBush | IsHidden | Id | FocusPosition | IsCrouching   (IS
 HeroSelectionManager : CurrentHero | HasSelection | CurrentHeroId | Heroes(IReadOnlyList<HeroUnit>)
 HeroStanceController : （场景级，C 键，无公开成员）
 HeroSkillCooldowns   : Hero(HeroId) | HasSkill | IsReady | GetRemaining | GetDuration
-                       GetConfig(SkillType) | TryBeginCooldown(SkillType)
+                       GetConfig(SkillType) | TryBeginCooldown(SkillType) | Refund(SkillType)
+                       // Refund 只由指令的失败路径调用（目标已死/视线彻底丢失），主动取消不退
 HeroCarryState       : IsCarrying | CarriedCorpse
                        BeginCarry(ICarryableCorpse, SkillConfigSO)
                        DropAt(Vector3, bool hideInBush) | DropAtCurrentPosition()
@@ -145,6 +147,8 @@ ThrowStoneCommand(HeroMotor, HeroSkillCooldowns, SkillConfigSO, Vector3 landingP
 RangedKillCommand(HeroMotor, HeroSkillCooldowns, SkillConfigSO, IAssassinTarget, HeroId)
 CommandGeometry(static, internal) : FlatDistance | FlatSqrDistance | TurnTowards | HasClearLine | AimPoint
 SkillTargetRules(static, internal) : Accepts(SkillType, SkillTargetKind, bool isCarryingCorpse)
+RangedFiringPosition(static, internal) : TryFind(target, hero, castRange, aimHeight, out Vector3)
+                                       // 4.3-3 视线丢失时的射击位搜索：12 方向 × 0.75 射程，取最近可见点
 
 SkillCommandFactory.TryCreate(HeroUnit, HeroMotor, HeroSkillCooldowns, HeroCarryState,
                               in SkillTargetContext, out ICommand, out CommandFailReason)

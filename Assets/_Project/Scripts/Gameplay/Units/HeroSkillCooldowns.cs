@@ -158,6 +158,25 @@ namespace RTT.Gameplay.Units
             return true;
         }
 
+        /// <summary>
+        /// 退还冷却：指令因"目标已死亡 / 视线彻底丢失"等**没打出任何效果**的原因中止时调用。
+        /// <para>
+        /// 只由指令的失败路径调用。主动中断（被新指令替换、组件禁用、玩家取消）不退还——
+        /// 否则玩家可以"下指令再取消"无限重置冷却。
+        /// </para>
+        /// </summary>
+        /// <returns>确实退掉了冷却时为 true；本来就不在冷却中返回 false（不重复广播）。</returns>
+        public bool Refund(SkillType skill)
+        {
+            int index = (int)skill;
+            if (index <= 0 || index >= SkillTypes.Count) return false;
+            if (_remaining[index] <= 0f) return false;
+
+            _remaining[index] = 0f;
+            PublishCooldown(index, 0f);
+            return true;
+        }
+
         private void PublishCooldown(int skillIndex, float remaining)
         {
             EventBus.Publish(new SkillCooldownUpdatedEvent(_heroId, (SkillType)skillIndex, remaining, _duration[skillIndex]));

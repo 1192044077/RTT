@@ -78,9 +78,12 @@ namespace RTT.Gameplay.Commands
 
         public CommandStatus Tick(float deltaTime)
         {
+            // 目标在途死亡（典型：另一名英雄先手秒了同一名守卫）：
+            // 立刻以 Failed 收尾并退还冷却，不补刀、不空挥。
             if (_target == null || _target.IsDead)
             {
                 _motor.Stop();
+                RefundCooldown();
                 return CommandStatus.Failed;
             }
 
@@ -100,6 +103,15 @@ namespace RTT.Gameplay.Commands
 
                 _windupElapsed += deltaTime;
                 if (_windupElapsed < _config.WindupSeconds) return CommandStatus.Running;
+
+                // 前摇这 0.25s 里目标可能已经被别的英雄击杀：不能再补一刀，
+                // 也不能把这次"没砍到人"算成成功。
+                if (_target.IsDead)
+                {
+                    _motor.Stop();
+                    RefundCooldown();
+                    return CommandStatus.Failed;
+                }
 
                 _target.Kill(_hero);
                 _motor.Stop();
@@ -125,10 +137,24 @@ namespace RTT.Gameplay.Commands
             if (_motor.IsPathUnreachable())
             {
                 _motor.Stop();
+                RefundCooldown();
                 return CommandStatus.Failed;
             }
 
             return CommandStatus.Running;
+        }
+
+        /// <summary>
+        /// 失败且没造成击杀时退还冷却。
+        /// <para>
+        /// 终止用 Failed 而不是 <see cref="Cancel"/>：Phase 1 的契约里 Cancel 只表示"被主动中断"
+        /// （被新指令替换 / 组件禁用 / 玩家取消），由执行器调用；指令自己在 Tick 里返回 Failed
+        /// 才是"这次执行不成立"的正确表达。两者对外都收敛到 CommandFinished(Failed/Cancelled)。
+        /// </para>
+        /// </summary>
+        private void RefundCooldown()
+        {
+            _cooldowns?.Refund(SkillType.Assassinate);
         }
 
         public void Cancel()

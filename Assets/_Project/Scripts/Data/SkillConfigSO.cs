@@ -55,6 +55,12 @@ namespace RTT.Data
                  "否则从脚底连脚底会被台阶与矮掩体误判成遮挡。约等于胸口高度。")]
         private float _aimHeight = 1.1f;
 
+        [SerializeField]
+        [Min(0f)]
+        [Tooltip("视线丢失后的重定位窗口，秒。飞刀执行中目标躲到墙后时，会在这段时间内尝试走到能重新看见目标的位置；" +
+                 "超时则优雅失败并广播 LineOfSightBlocked。0 = 不重定位，一丢视线立刻失败。")]
+        private float _losRecoveryTimeoutSeconds = 2f;
+
         [Header("藏尸（仅 CarryCorpse 使用）")]
         [SerializeField]
         [Range(0.1f, 1f)]
@@ -82,6 +88,9 @@ namespace RTT.Data
         /// <summary>视线校验时双方各自抬高的高度，米（脚底 → 胸口）。</summary>
         public float AimHeight => _aimHeight;
 
+        /// <summary>视线丢失后的重定位窗口，秒；0 表示一丢视线立刻失败。</summary>
+        public float LosRecoveryTimeoutSeconds => _losRecoveryTimeoutSeconds;
+
         /// <summary>搬运尸体时的移速倍率（相对站立速度）。</summary>
         public float CarrySpeedMultiplier => _carrySpeedMultiplier;
 
@@ -105,6 +114,7 @@ namespace RTT.Data
             _windupSeconds = Mathf.Max(0f, _windupSeconds);
             _noiseRadius = Mathf.Max(0f, _noiseRadius);
             _aimHeight = Mathf.Max(0f, _aimHeight);
+            _losRecoveryTimeoutSeconds = Mathf.Max(0f, _losRecoveryTimeoutSeconds);
             _carrySpeedMultiplier = Mathf.Clamp(_carrySpeedMultiplier, 0.1f, 1f);
         }
     }
