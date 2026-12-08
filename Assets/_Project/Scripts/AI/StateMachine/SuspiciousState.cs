@@ -161,7 +161,9 @@ namespace RTT.AI.StateMachine
 
         private GuardStateType TickMoving(GuardController owner)
         {
-            owner.FaceTowards(_investigatePoint);
+            // 能看见落点才盯着看；被墙挡住就顺着路径走。
+            // 否则石子扔到墙后时，守卫会一路扭着身子盯墙后那一点绕过来，像穿墙透视。
+            GuardLook.FaceInvestigatePoint(owner, _investigatePoint);
 
             // 到达，或该点根本走不到（孤岛 / 围栏外），或被别的守卫顶住：都就地转入张望，
             // 别让守卫永远走不完这一段（卡死时既不张望也不回巡逻）。
@@ -224,7 +226,9 @@ namespace RTT.AI.StateMachine
             _resumeMoving = false;
 
             owner.MoveTo(_investigatePoint);
-            owner.FaceTowards(_investigatePoint);
+
+            // 恢复赶路后按"看得见才盯"的规则定朝向，避免在墙后重新盯住落点。
+            GuardLook.FaceInvestigatePoint(owner, _investigatePoint);
         }
 
         private void SetInvestigatePoint(GuardController owner, Vector3 point)
@@ -235,7 +239,7 @@ namespace RTT.AI.StateMachine
             _lookElapsed = 0f;
 
             owner.MoveTo(_investigatePoint);
-            owner.FaceTowards(_investigatePoint);
+            GuardLook.FaceInvestigatePoint(owner, _investigatePoint);
         }
 
         /// <summary>

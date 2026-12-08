@@ -78,8 +78,8 @@ GuardPerceptionConfigSO : FieldAngleDegrees 70 | HalfFieldAngleDegrees | SolidRa
                  AlertStandDownAwareness 25 | InvestigateLookSeconds 3.5
                  InvestigateLookSweepDegrees 60 | CorpseAwareness 50
 SkillConfigSO  : Skill | CastRange | CooldownSeconds | WindupSeconds | NoiseRadius
-                 RequiresLineOfSight | CarrySpeedMultiplier | CarryOffset | UsableWhileCarrying
-                 IsSilent | IsConfigured
+                 RequiresLineOfSight | AimHeight(视线两端抬高,默认1.1m) | CarrySpeedMultiplier
+                 CarryOffset | UsableWhileCarrying | IsSilent | IsConfigured
 ShadowModeConfigSO : TimeScale 0.5 | IsRealtime
 ```
 
@@ -140,6 +140,10 @@ MoveCommand(HeroMotor motor, Vector3 destination, bool sprint)
 AssassinateCommand(HeroMotor, HeroSkillCooldowns, SkillConfigSO, IAssassinTarget, HeroId)
 CarryCorpseCommand(HeroMotor, HeroSkillCooldowns, SkillConfigSO, ICarryableCorpse, HeroCarryState, HeroId)
 DropCorpseCommand(HeroMotor, HeroSkillCooldowns, HeroCarryState, Vector3 dropPoint, bool hideInBush, HeroId)
+ThrowStoneCommand(HeroMotor, HeroSkillCooldowns, SkillConfigSO, Vector3 landingPoint, HeroId)
+RangedKillCommand(HeroMotor, HeroSkillCooldowns, SkillConfigSO, IAssassinTarget, HeroId)
+CommandGeometry(static, internal) : FlatDistance | FlatSqrDistance | TurnTowards | HasClearLine | AimPoint
+SkillTargetRules(static, internal) : Accepts(SkillType, SkillTargetKind, bool isCarryingCorpse)
 
 SkillCommandFactory.TryCreate(HeroUnit, HeroMotor, HeroSkillCooldowns, HeroCarryState,
                               in SkillTargetContext, out ICommand, out CommandFailReason)
@@ -178,6 +182,8 @@ IGuardState { void Enter(GuardController owner);
               GuardStateType Tick(GuardController owner, float deltaTime);
               void Exit(GuardController owner); }     // Tick 只报意图
 GuardWaypoint(struct) { Position; WaitSeconds; LookEuler; }   // LookEuler==0 → 朝下一站
+GuardLook(static, internal) : FaceInvestigatePoint(GuardController, Vector3) | FaceMovement(GuardController)
+                              // 看得见落点才盯；被墙挡住或偏离前进方向 >75° 时朝向路径拐角
 
 CorpseInteractable : IsCorpse | Position | IsHidden | IsInvestigated | Transform
                      EnableCorpse() | MarkHidden(bool) | MarkInvestigated() | SetCarried(bool)
