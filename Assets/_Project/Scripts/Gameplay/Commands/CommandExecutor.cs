@@ -67,7 +67,7 @@ namespace RTT.Gameplay.Commands
             _status = CommandStatus.Running;
 
             command.Execute();
-            EventBus.Publish(new CommandStartedEvent(_hero.Id, command.Preview.TargetPosition));
+            EventBus.Publish(new CommandStartedEvent(_hero.Id, command.Skill, command.Preview.TargetPosition));
 
             return true;
         }

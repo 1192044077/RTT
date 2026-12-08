@@ -77,6 +77,9 @@ namespace RTT.EditorTools
 
         public HeroId Hero => _hero.Id;
 
+        /// <summary>测试指令不属于任何技能。</summary>
+        public SkillType Skill => SkillType.None;
+
         public CommandPreviewData Preview =>
             new CommandPreviewData(_hero.transform.position, _hero.transform.position);
 

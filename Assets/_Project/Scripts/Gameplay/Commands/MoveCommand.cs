@@ -44,6 +44,9 @@ namespace RTT.Gameplay.Commands
 
         public HeroId Hero => _motor.Id;
 
+        /// <summary>移动不是技能，返回 <see cref="SkillType.None"/>（表现层据此弹落点标记）。</summary>
+        public SkillType Skill => SkillType.None;
+
         public CommandPreviewData Preview => new CommandPreviewData(_motor.transform.position, _destination);
 
         /// <summary>移动组件可用且 agent 已落在 NavMesh 上；目标点的有效性已在下达前由 Issuer 校验。</summary>

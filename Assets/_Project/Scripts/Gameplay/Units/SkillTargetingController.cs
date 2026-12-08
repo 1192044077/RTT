@@ -12,8 +12,9 @@ namespace RTT.Gameplay.Units
     /// 技能瞄准状态机，挂在英雄身上。只管"选目标"这件事：
     /// 按 Q / E 进入对应技能的瞄准态 → 每帧算出鼠标下的合法目标 → 左键确认 / 右键或 Esc 取消。
     /// <para>
-    /// 不做什么：不创建指令、不执行技能、不管动画。确认目标后通过 <see cref="TargetConfirmed"/>
-    /// 把 <see cref="SkillTargetContext"/> 交给指令层（Task 3 接入），避免这里长出 if/switch 技能大杂烩。
+    /// 不做什么：不创建指令、不执行技能、不管动画。确认目标后交给
+    /// <see cref="SkillCommandFactory"/> 生成指令，再经 <see cref="ShadowModeManager.Submit"/> 下发，
+    /// 避免这里长出 if/switch 技能大杂烩。
     /// </para>
     /// <para>
     /// 执行顺序设为 -50：必须晚于 <see cref="PlayerInput"/>（-100，输入采样）且早于
@@ -70,8 +71,8 @@ namespace RTT.Gameplay.Units
         public SkillTargetContext CurrentTarget => _currentTarget;
 
         /// <summary>
-        /// 玩家确认目标。Task 3 的技能指令在此接住并生成 ICommand。
-        /// 目前没有订阅者，确认只会起冷却并打印日志。
+        /// 玩家确认目标后触发（指令已生成并提交）。供表现层做"确认瞬间"的演出，
+        /// 指令本身不经过这个事件，改动执行链路不必担心漏掉订阅者。
         /// </summary>
         public event Action<SkillTargetContext> TargetConfirmed;
 
@@ -127,11 +128,11 @@ namespace RTT.Gameplay.Units
                 return;
             }
 
-            if (!IsTargeting)
-            {
-                HandleSkillKey();
-                return;
-            }
+            // 瞄准态下也要响应技能键：同键取消、异键直接切。
+            // 否则玩家必须先右键退出瞄准再按 Q，切技能会多一次无谓操作。
+            HandleSkillKey();
+
+            if (!IsTargeting) return;
 
             UpdateHoverTarget();
             HandleCancelOrConfirm();
@@ -151,6 +152,14 @@ namespace RTT.Gameplay.Units
 
             SkillType skill = config.Skill;
 
+            // 瞄准态下再按同一个键 = 取消瞄准。必须放在搬运 / 冷却校验之前，
+            // 否则"搬运中按 Q 想退出放下瞄准"会先被 UsableWhileCarrying 之类拦下来。
+            if (IsTargeting && skill == _activeSkill)
+            {
+                StopTargeting(true, "再次按键取消");
+                return;
+            }
+
             // 搬运尸体时，只有配置了 UsableWhileCarrying 的技能能进入瞄准（藏尸技能自身用于放下）。
             if (_carryState != null && _carryState.IsCarrying && !config.UsableWhileCarrying)
             {
@@ -159,7 +168,9 @@ namespace RTT.Gameplay.Units
                 return;
             }
 
-            if (!_cooldowns.IsReady(skill))
+            // 搬运中的藏尸键是"放下"：拾取时起的 0.5s 冷却不该把放下也挡住。
+            bool isDropMode = _carryState != null && _carryState.IsCarrying && skill == SkillType.CarryCorpse;
+            if (!isDropMode && !_cooldowns.IsReady(skill))
             {
                 PublishFailed(skill, CommandFailReason.OnCooldown);
                 Debug.Log($"[SkillTargeting] {_hero.Id} 的 {skill} 仍在冷却（剩余 {_cooldowns.GetRemaining(skill):F1}s），无法进入瞄准。");
@@ -223,6 +234,15 @@ namespace RTT.Gameplay.Units
             SkillType skill = _activeSkill;
             SkillTargetContext context = _currentTarget;
 
+            // 冷却已移到"结算瞬间"，前摇 / 接近途中再按同一技能时 CanExecute 依然成立，
+            // 会把在途指令打断重开（连点就能无限续命）。用 ICommand.Skill 补一道闸。
+            if (_executor.CurrentCommand != null && _executor.CurrentCommand.Skill == skill)
+            {
+                PublishFailed(skill, CommandFailReason.OnCooldown);
+                Debug.Log($"[SkillTargeting] {_hero.Id} 的 {skill} 正在执行中，忽略重复下达。");
+                return;
+            }
+
             if (!SkillCommandFactory.TryCreate(
                     _hero, _motor, _cooldowns, _carryState, context,
                     out ICommand command, out CommandFailReason reason))
@@ -232,7 +252,7 @@ namespace RTT.Gameplay.Units
                 return;
             }
 
-            // 冷却已搬进指令的 Execute：只有指令真正开始执行才消耗冷却。
+            // 冷却在指令的"结算瞬间"起算（Kill / 发声 / 扛起 / 放下），中途取消不白扣。
             // 影子模式下这里只入槽（英雄原地待命），按 Enter 同步时才真正下发、才起冷却。
             if (!ShadowModeManager.Submit(_hero.Id, skill, context.TargetGuardId, command, _executor))
             {
@@ -284,8 +304,7 @@ namespace RTT.Gameplay.Units
 
             EventBus.Publish(new SkillTargetingChangedEvent(_hero.Id, skill, false));
 
-            // SkillTargetingChangedEvent 尚无订阅者（表现层在后续任务接入），
-            // 这里显式落一条日志，便于在 Console 里确认退出时机与原因。
+            // 表现层（射程圈 / 落点预览）靠这条事件关闭，日志用于核对退出时机与原因。
             if (string.IsNullOrEmpty(reason))
                 Debug.Log($"[SkillTargeting] {_hero.Id} 退出 {skill} 瞄准态。");
             else

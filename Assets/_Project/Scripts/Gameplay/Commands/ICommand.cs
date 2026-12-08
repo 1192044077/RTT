@@ -22,6 +22,15 @@ namespace RTT.Gameplay.Commands
         /// <summary>执行者标识。</summary>
         HeroId Hero { get; }
 
+        /// <summary>
+        /// 本指令对应的技能；移动等非技能指令返回 <see cref="SkillType.None"/>。
+        /// <para>
+        /// 用途有二：执行器广播 <c>CommandStartedEvent</c> 时带上它（表现层区分移动与技能），
+        /// 以及"同一技能正在执行中"的重复下达拦截（冷却已移到结算瞬间，光靠冷却挡不住连点）。
+        /// </para>
+        /// </summary>
+        SkillType Skill { get; }
+
         /// <summary>预览数据：残影位置与连线端点。</summary>
         CommandPreviewData Preview { get; }
 

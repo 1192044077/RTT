@@ -72,11 +72,13 @@ namespace RTT.Gameplay.Commands
 
         public HeroId Hero => _hero;
 
+        public SkillType Skill => SkillType.RangedKill;
+
         public CommandPreviewData Preview
         {
             get
             {
-                Vector3 targetPosition = _target != null ? _target.Position : _motor.transform.position;
+                Vector3 targetPosition = IsAlive(_target) ? _target.Position : _motor.transform.position;
                 return new CommandPreviewData(_motor.transform.position, targetPosition);
             }
         }
@@ -84,14 +86,14 @@ namespace RTT.Gameplay.Commands
         public bool CanExecute()
         {
             return _motor != null && _motor.enabled && _motor.IsReadyToMove
-                && _config != null && _target != null && !_target.IsDead;
+                && _config != null && IsAlive(_target) && !_target.IsDead
+                && (_cooldowns == null || _cooldowns.IsReady(SkillType.RangedKill));
         }
 
         public void Execute()
         {
-            // 冷却起点与暗杀一致：真正开始执行才消耗（飞刀 12s，是最贵的一次机会）。
-            _cooldowns?.TryBeginCooldown(SkillType.RangedKill);
-
+            // 冷却不在这里起算：移到前摇结束、真正击杀的那一瞬间（12s 是最贵的一次机会，
+            // 不能因为"站定后目标走出射程"或玩家中途取消就白扣）。
             // 站定再瞄准：不停止寻路的话，英雄会一边走一边"施法"，前摇结束的位置和判断时的位置不一致。
             _motor.Stop();
 
@@ -105,15 +107,13 @@ namespace RTT.Gameplay.Commands
             if (_config == null || _motor == null)
             {
                 _motor?.Stop();
-                RefundCooldown();
                 return CommandStatus.Failed;
             }
 
-            // 目标在途死亡（典型：另一名英雄先手秒了同一名守卫）：不空挥、不扣冷却。
-            if (_target == null || _target.IsDead)
+            // 目标在途死亡或已被销毁（典型：另一名英雄先手秒了同一名守卫）：不空挥、不扣冷却。
+            if (!IsAlive(_target) || _target.IsDead)
             {
                 _motor.Stop();
-                RefundCooldown();
                 return CommandStatus.Failed;
             }
 
@@ -134,7 +134,6 @@ namespace RTT.Gameplay.Commands
                 {
                     _motor.Stop();
                     PublishLosFailed(targetPosition);
-                    RefundCooldown();
                     return CommandStatus.Failed;
                 }
 
@@ -165,6 +164,16 @@ namespace RTT.Gameplay.Commands
             _windupElapsed += deltaTime;
             if (_windupElapsed < _config.WindupSeconds) return CommandStatus.Running;
 
+            // 前摇这 0.6s 里目标可能已经被暗杀先手做掉：不补刀、也不把这次算成功（与暗杀同一口径）。
+            if (!IsAlive(_target) || _target.IsDead)
+            {
+                _motor.Stop();
+                return CommandStatus.Failed;
+            }
+
+            // 结算瞬间才起冷却：到这里这一刀必然落下。
+            _cooldowns?.TryBeginCooldown(SkillType.RangedKill);
+
             _target.Kill(_hero);
             _motor.Stop();
             return CommandStatus.Succeeded;
@@ -187,7 +196,6 @@ namespace RTT.Gameplay.Commands
             {
                 _motor.Stop();
                 PublishLosFailed(targetPosition);
-                RefundCooldown();
                 return CommandStatus.Failed;
             }
 
@@ -255,13 +263,14 @@ namespace RTT.Gameplay.Commands
                 SkillType.RangedKill,
                 CommandFailReason.LineOfSightBlocked,
                 targetPosition,
-                _target != null ? _target.GuardId : GuardIds.None));
+                IsAlive(_target) ? _target.GuardId : GuardIds.None));
         }
 
-        /// <summary>失败且没造成击杀时退还冷却（12s 的飞刀不该因为目标跑掉就白扣）。</summary>
-        private void RefundCooldown()
+        /// <summary>接口引用的存活判定：Destroy 之后引用仍在，直接读 Position 会抛 MissingReferenceException。</summary>
+        private static bool IsAlive<T>(T obj) where T : class
         {
-            _cooldowns?.Refund(SkillType.RangedKill);
+            if (obj == null) return false;
+            return !(obj is UnityEngine.Object unityObject) || unityObject != null;
         }
     }
 }

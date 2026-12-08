@@ -1,7 +1,7 @@
 # Project Rules — Stealth RTT Demo (Unity / C#)
 
 ## 0. Current Development State
-- **CURRENT_PHASE**: `Phase 3` (可选值：`Phase 1` / `Phase 2` / `Phase 3` / `Phase 4`)
+- **CURRENT_PHASE**: `Phase 4` (可选值：`Phase 1` / `Phase 2` / `Phase 3` / `Phase 4`)
 - **严格阶段门禁**：你只能实现 `CURRENT_PHASE` 范围内的功能。禁止提前编写后续阶段的逻辑、占位空壳或“顺手优化”未要求的功能。
 
 ## 1. Source of Truth（强制先读文档）

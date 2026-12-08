@@ -98,7 +98,11 @@ namespace RTT.Gameplay.Units
             DropAt(transform.position, inBush);
         }
 
-        private void Update()
+        /// <summary>
+        /// 放在 LateUpdate：<see cref="HeroMotor"/> 的 NavMeshAgent 在本帧 Update 阶段完成位移，
+        /// 若在 Update 里贴锚点，尸体用的还是英雄上一帧的位置，表现为扛着走时尸体一直慢一帧（拖影）。
+        /// </summary>
+        private void LateUpdate()
         {
             if (!IsCarrying) return;
 

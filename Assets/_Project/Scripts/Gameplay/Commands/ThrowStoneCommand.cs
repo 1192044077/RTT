@@ -33,8 +33,9 @@ namespace RTT.Gameplay.Commands
         // 朝向容差：10° 内视为已面向落点，够用且不会因为 NavMesh 抖动卡住不进入前摇。
         private const float FacingTolerance = 10f;
 
-        // 落点几乎在脚下的退化处理距离，米。
-        private const float MinThrowDistance = 0.5f;
+        // 判定"路径不可达"前的宽限：SetDestination 之后头几帧 pathStatus 可能还是上一轮的陈旧值，
+        // 立刻判失败会让"超射程自动接近"在第一步就误杀（与 MoveCommand 同一口径）。
+        private const float PathFailGraceSeconds = 0.2f;
 
         private enum Phase
         {
@@ -52,6 +53,7 @@ namespace RTT.Gameplay.Commands
         private Phase _phase;
         private Vector3 _approachPoint;
         private float _windupElapsed;
+        private float _pathGraceElapsed;
 
         public ThrowStoneCommand(
             HeroMotor motor,
@@ -69,20 +71,23 @@ namespace RTT.Gameplay.Commands
 
         public HeroId Hero => _hero;
 
+        public SkillType Skill => SkillType.ThrowStone;
+
         public CommandPreviewData Preview => new CommandPreviewData(_motor.transform.position, _landingPoint);
 
         public bool CanExecute()
         {
             return _motor != null && _motor.enabled && _motor.IsReadyToMove
-                && _config != null && _motor.Hero != null && _motor.Hero.Config != null;
+                && _config != null && _motor.Hero != null && _motor.Hero.Config != null
+                && (_cooldowns == null || _cooldowns.IsReady(SkillType.ThrowStone));
         }
 
         public void Execute()
         {
-            // 冷却起点与暗杀一致：指令真正开始执行就消耗，避免前摇期间被重复下达。
-            _cooldowns?.TryBeginCooldown(SkillType.ThrowStone);
-
+            // 冷却不在这里起算：移到前摇结束、石子真正落地的瞬间（见 TickWindup）。
+            // 否则"超射程接近失败"或玩家中途取消会白扣冷却。
             _windupElapsed = 0f;
+            _pathGraceElapsed = 0f;
 
             if (IsLandingInRange())
             {
@@ -107,7 +112,7 @@ namespace RTT.Gameplay.Commands
             switch (_phase)
             {
                 case Phase.Approach:
-                    return TickApproach();
+                    return TickApproach(deltaTime);
 
                 case Phase.Turn:
                     return TickTurn(deltaTime);
@@ -127,8 +132,10 @@ namespace RTT.Gameplay.Commands
             _motor.Stop();
         }
 
-        private CommandStatus TickApproach()
+        private CommandStatus TickApproach(float deltaTime)
         {
+            _pathGraceElapsed += deltaTime;
+
             if (IsLandingInRange())
             {
                 _motor.Stop();
@@ -137,7 +144,8 @@ namespace RTT.Gameplay.Commands
             }
 
             // 走不到接近点（孤岛 / 死角）或已经站在接近点却仍不够射程，再拖下去只会罚站。
-            if (_motor.IsPathUnreachable() || _motor.HasArrived(_approachPoint))
+            bool unreachable = _pathGraceElapsed >= PathFailGraceSeconds && _motor.IsPathUnreachable();
+            if (unreachable || _motor.HasArrived(_approachPoint))
             {
                 _motor.Stop();
                 return CommandStatus.Failed;
@@ -167,6 +175,9 @@ namespace RTT.Gameplay.Commands
         {
             _windupElapsed += deltaTime;
             if (_windupElapsed < _config.WindupSeconds) return CommandStatus.Running;
+
+            // 结算瞬间才起冷却：石子真的要落地了，这次技能才算用掉。
+            _cooldowns?.TryBeginCooldown(SkillType.ThrowStone);
 
             EmitStoneNoise();
             _motor.Stop();

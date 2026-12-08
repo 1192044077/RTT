@@ -1,3 +1,4 @@
+using RTT.Core;
 using RTT.Core.Events;
 using UnityEngine;
 
@@ -91,6 +92,10 @@ namespace RTT.Presentation
         private void OnCommandStarted(CommandStartedEvent evt)
         {
             if (_marker == null) return;
+
+            // 只响应移动指令：技能的目标点是"打谁 / 扔哪"，在守卫脚下弹一个黄色移动圆盘
+            // 会让人误以为英雄要走过去，而且会和瞄准预览、幽灵残影叠在一起。
+            if (evt.Skill != SkillType.None) return;
 
             _markerTransform.position = evt.TargetPosition + Vector3.up * _groundOffset;
             _remaining = _duration;

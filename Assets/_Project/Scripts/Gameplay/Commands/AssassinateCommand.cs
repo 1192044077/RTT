@@ -25,6 +25,10 @@ namespace RTT.Gameplay.Commands
         // 前摇期间允许目标跑出的距离倍率；超出就放弃前摇、重新追。
         private const float WindupLeashFactor = 1.5f;
 
+        // 判定"路径不可达"前的宽限：SetDestination 之后头几帧 pathStatus 可能还是上一轮的陈旧值，
+        // 立刻判失败会把正常指令误杀。0.2s 足够 agent 算完一条短路径（与 MoveCommand 同一口径）。
+        private const float PathFailGraceSeconds = 0.2f;
+
         private enum Phase
         {
             Approach,
@@ -40,6 +44,7 @@ namespace RTT.Gameplay.Commands
         private Phase _phase;
         private float _windupElapsed;
         private float _repathTimer;
+        private float _pathGraceElapsed;
         private Vector3 _lastDestination;
 
         public AssassinateCommand(
@@ -58,32 +63,43 @@ namespace RTT.Gameplay.Commands
 
         public HeroId Hero => _hero;
 
-        public CommandPreviewData Preview => new CommandPreviewData(_motor.transform.position, _target.Position);
+        public SkillType Skill => SkillType.Assassinate;
+
+        public CommandPreviewData Preview
+        {
+            get
+            {
+                // 目标对象被销毁后访问 Position 会抛 MissingReferenceException：
+                // 接口引用不为 null 不代表 Unity 对象还活着，这里退化成"停在原地"。
+                Vector3 targetPosition = IsAlive(_target) ? _target.Position : _motor.transform.position;
+                return new CommandPreviewData(_motor.transform.position, targetPosition);
+            }
+        }
 
         public bool CanExecute()
         {
             return _motor != null && _motor.enabled && _motor.IsReadyToMove
-                && _config != null && _target != null && !_target.IsDead;
+                && _config != null && IsAlive(_target) && !_target.IsDead
+                && (_cooldowns == null || _cooldowns.IsReady(SkillType.Assassinate));
         }
 
         public void Execute()
         {
-            // 冷却起点在这里：TryIssue 通过校验、指令真正开始执行才消耗冷却。
-            _cooldowns?.TryBeginCooldown(SkillType.Assassinate);
-
+            // 冷却不在这里起算：移到前摇结束、真正 Kill 的那一瞬间（见 Tick）。
+            // 否则"接近途中被玩家取消"或"路径不可达"都会白扣 4 秒冷却。
             _phase = Phase.Approach;
             _windupElapsed = 0f;
+            _pathGraceElapsed = 0f;
             Repath();
         }
 
         public CommandStatus Tick(float deltaTime)
         {
-            // 目标在途死亡（典型：另一名英雄先手秒了同一名守卫）：
-            // 立刻以 Failed 收尾并退还冷却，不补刀、不空挥。
-            if (_target == null || _target.IsDead)
+            // 目标在途死亡或已被销毁（典型：另一名英雄先手秒了同一名守卫）：
+            // 立刻以 Failed 收尾，不补刀、不空挥。此时冷却还没起算，不需要退还。
+            if (!IsAlive(_target) || _target.IsDead)
             {
                 _motor.Stop();
-                RefundCooldown();
                 return CommandStatus.Failed;
             }
 
@@ -106,12 +122,14 @@ namespace RTT.Gameplay.Commands
 
                 // 前摇这 0.25s 里目标可能已经被别的英雄击杀：不能再补一刀，
                 // 也不能把这次"没砍到人"算成成功。
-                if (_target.IsDead)
+                if (!IsAlive(_target) || _target.IsDead)
                 {
                     _motor.Stop();
-                    RefundCooldown();
                     return CommandStatus.Failed;
                 }
+
+                // 结算瞬间才起冷却：到这里这一刀必然落下，冷却才应该被消耗。
+                _cooldowns?.TryBeginCooldown(SkillType.Assassinate);
 
                 _target.Kill(_hero);
                 _motor.Stop();
@@ -134,27 +152,14 @@ namespace RTT.Gameplay.Commands
                 Repath();
             }
 
-            if (_motor.IsPathUnreachable())
+            _pathGraceElapsed += deltaTime;
+            if (_pathGraceElapsed >= PathFailGraceSeconds && _motor.IsPathUnreachable())
             {
                 _motor.Stop();
-                RefundCooldown();
                 return CommandStatus.Failed;
             }
 
             return CommandStatus.Running;
-        }
-
-        /// <summary>
-        /// 失败且没造成击杀时退还冷却。
-        /// <para>
-        /// 终止用 Failed 而不是 <see cref="Cancel"/>：Phase 1 的契约里 Cancel 只表示"被主动中断"
-        /// （被新指令替换 / 组件禁用 / 玩家取消），由执行器调用；指令自己在 Tick 里返回 Failed
-        /// 才是"这次执行不成立"的正确表达。两者对外都收敛到 CommandFinished(Failed/Cancelled)。
-        /// </para>
-        /// </summary>
-        private void RefundCooldown()
-        {
-            _cooldowns?.Refund(SkillType.Assassinate);
         }
 
         public void Cancel()
@@ -166,8 +171,26 @@ namespace RTT.Gameplay.Commands
         private void Repath()
         {
             _repathTimer = RepathInterval;
+
+            // 只有目的地真的变了才重新给寻路宽限。若每次重设 destination 都复位，
+            // "目标站着不动 + 路径不可达"会每 0.2s 把宽限顶回去，指令永远停在 Running。
+            if (FlatSqrDistance(_target.Position, _lastDestination) > RepathDistance * RepathDistance)
+            {
+                _pathGraceElapsed = 0f;
+            }
+
             _lastDestination = _target.Position;
             _motor.MoveTo(_lastDestination, false);
+        }
+
+        /// <summary>
+        /// 接口引用的存活判定：C# 侧不为 null 不代表 Unity 对象没被销毁（Destroy 后引用仍在）。
+        /// 直接读 <c>_target.Position</c> 会抛 MissingReferenceException。
+        /// </summary>
+        private static bool IsAlive<T>(T obj) where T : class
+        {
+            if (obj == null) return false;
+            return !(obj is UnityEngine.Object unityObject) || unityObject != null;
         }
 
         private static float FlatDistance(Vector3 a, Vector3 b)

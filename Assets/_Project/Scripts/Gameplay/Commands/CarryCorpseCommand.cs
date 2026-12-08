@@ -43,19 +43,29 @@ namespace RTT.Gameplay.Commands
 
         public HeroId Hero => _hero;
 
-        public CommandPreviewData Preview => new CommandPreviewData(_motor.transform.position, _corpse.Position);
+        public SkillType Skill => SkillType.CarryCorpse;
+
+        public CommandPreviewData Preview
+        {
+            get
+            {
+                Vector3 corpsePosition = IsAlive(_corpse) ? _corpse.Position : _motor.transform.position;
+                return new CommandPreviewData(_motor.transform.position, corpsePosition);
+            }
+        }
 
         public bool CanExecute()
         {
             return _motor != null && _motor.enabled && _motor.IsReadyToMove
-                && _corpse != null && _config != null
-                && _carryState != null && !_carryState.IsCarrying;
+                && IsAlive(_corpse) && _config != null
+                && _carryState != null && !_carryState.IsCarrying
+                && (_cooldowns == null || _cooldowns.IsReady(SkillType.CarryCorpse));
         }
 
         public void Execute()
         {
-            _cooldowns?.TryBeginCooldown(SkillType.CarryCorpse);
-
+            // 冷却移到真正扛起来的那一瞬间（见 Tick 的 BeginCarry），
+            // 走到一半被移动指令打断不再白扣。
             _elapsed = 0f;
             _motor.MoveTo(_corpse.Position, false);
         }
@@ -71,10 +81,21 @@ namespace RTT.Gameplay.Commands
                 return CommandStatus.Succeeded;
             }
 
+            // 尸体对象被销毁：接口引用还在，读 Position 会抛 MissingReferenceException。
+            if (!IsAlive(_corpse))
+            {
+                _motor.Stop();
+                return CommandStatus.Failed;
+            }
+
             if (FlatDistance(_motor.transform.position, _corpse.Position) <= _config.CastRange)
             {
                 _motor.Stop();
                 _carryState.BeginCarry(_corpse, _config);
+
+                // 结算瞬间才起冷却：扛起来了才算用掉这次拾取。
+                _cooldowns?.TryBeginCooldown(SkillType.CarryCorpse);
+
                 return CommandStatus.Succeeded;
             }
 
@@ -91,6 +112,13 @@ namespace RTT.Gameplay.Commands
         {
             if (_motor == null) return;
             _motor.Stop();
+        }
+
+        /// <summary>接口引用的存活判定：Destroy 之后引用仍在，直接读 Position 会抛 MissingReferenceException。</summary>
+        private static bool IsAlive<T>(T obj) where T : class
+        {
+            if (obj == null) return false;
+            return !(obj is UnityEngine.Object unityObject) || unityObject != null;
         }
 
         private static float FlatDistance(Vector3 a, Vector3 b)

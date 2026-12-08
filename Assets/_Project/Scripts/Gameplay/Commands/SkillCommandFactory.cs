@@ -131,8 +131,17 @@ namespace RTT.Gameplay.Commands
                     return false;
                 }
 
+                // 落点必须吸附到 NavMesh：草丛与灌木按烘焙规则不是可行走面，
+                // 直接拿瞄准射线命中的点去 SetDestination，会出现"尸体悬在半空"或
+                // "永远差几厘米到不了、指令卡在 Running"。
+                if (!TrySnapToWalkable(target.Position, out Vector3 dropPoint))
+                {
+                    reason = CommandFailReason.PathNotFound;
+                    return false;
+                }
+
                 command = new DropCorpseCommand(
-                    motor, cooldowns, carryState, target.Position, target.Kind == SkillTargetKind.Bush, hero.Id);
+                    motor, cooldowns, carryState, dropPoint, target.Kind == SkillTargetKind.Bush, hero.Id);
                 reason = CommandFailReason.None;
                 return true;
             }

@@ -7,12 +7,19 @@ namespace RTT.Core.Events
     {
         public readonly HeroId Hero;
 
+        /// <summary>
+        /// 指令对应的技能；移动等非技能指令为 <see cref="SkillType.None"/>。
+        /// 表现层据此区分"移动落点标记"与"技能释放"——技能不该在目标脚下弹黄色圆盘。
+        /// </summary>
+        public readonly SkillType Skill;
+
         /// <summary>指令的目标位置；对单位目标指令而言是下达瞬间的位置快照。</summary>
         public readonly Vector3 TargetPosition;
 
-        public CommandStartedEvent(HeroId hero, Vector3 targetPosition)
+        public CommandStartedEvent(HeroId hero, SkillType skill, Vector3 targetPosition)
         {
             Hero = hero;
+            Skill = skill;
             TargetPosition = targetPosition;
         }
     }

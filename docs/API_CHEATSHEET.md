@@ -110,6 +110,8 @@ HeroSelectionManager : CurrentHero | HasSelection | CurrentHeroId | Heroes(IRead
 HeroStanceController : （场景级，C 键，无公开成员）
 HeroSkillCooldowns   : Hero(HeroId) | HasSkill | IsReady | GetRemaining | GetDuration
                        GetConfig(SkillType) | TryBeginCooldown(SkillType) | Refund(SkillType)
+  // 冷却时机：各指令在"结算瞬间"才 TryBeginCooldown（Kill / 发声 / 扛起 / 放下），
+  // 中途取消或寻路失败不扣；Refund 目前无调用方，保留给将来"先扣后退"的技能
                        // Refund 只由指令的失败路径调用（目标已死/视线彻底丢失），主动取消不退
 HeroCarryState       : IsCarrying | CarriedCorpse
                        BeginCarry(ICarryableCorpse, SkillConfigSO)
@@ -132,8 +134,9 @@ SkillTargetingController: IsTargeting | ActiveSkill | CurrentTarget
 
 ### Commands
 ```
-ICommand { HeroId Hero; CommandPreviewData Preview; bool CanExecute(); void Execute();
-           CommandStatus Tick(float dt); void Cancel(); }
+ICommand { HeroId Hero; SkillType Skill; CommandPreviewData Preview; bool CanExecute();
+           void Execute(); CommandStatus Tick(float dt); void Cancel(); }
+  // Skill：移动/测试指令为 None，技能指令返回自身枚举（事件与重复下达拦截都用它）
   // Cancel 仅表示"被主动中断"（替换/禁用/取消）；Succeeded/Failed 由实现方在 Tick 返回前自行收尾
 CommandPreviewData(readonly struct) { HasTarget; ExecutorPosition; TargetPosition; static None }
 CommandExecutor : CurrentCommand | HasCommand | Status | Hero(HeroUnit)
@@ -210,6 +213,19 @@ CorpseInteractable : IsCorpse | Position | IsHidden | IsInvestigated | Transform
 `HeroSelectionFeedback` / `HeroBodyFeedback` / `MoveMarkerFeedback` / `VisionConeRenderer` /
 `GuardStatusPresenter` / `SoundPulseFeedback` — 均无对外 API，新功能只需**发事件**即可。
 
+Phase 3 新增（挂载方式见各类注释；全部零美术资源，图元/贴图运行时生成）：
+```
+SkillAimPreviewRenderer  （每英雄一个）订阅 SkillTargetingChangedEvent；瞄准中每帧读
+                         SkillTargetingController.CurrentTarget（只读），画射程圈/声波圈/视线染色
+ShadowGhostPresenter     （场景一个）订阅 ShadowCommandQueued/Cleared/Toggled/CommandStarted/Finished
+                         → 每英雄一组 ShadowGhostView（胶囊残影 + 虚线 + 落点环），池化复用
+ShadowHud                （场景一个）订阅 ShadowModeToggledEvent → 战术暗角 + 顶部状态条
+CommandFailureToast      （场景一个）订阅 CommandFailedEvent → 中下方失败提示（原因已翻中文）
+CorpseHideFader          （场景一个）轮询 CorpseInteractable.IsHidden → 藏尸后下沉+缩小 1.6s 再关闭
+内部基建：PresentationLines（虚线贴图/圆环/线段）、HudGfx（相机前 Quad/TextMesh/暗角贴图）、
+         ShadowGhostView（单英雄幽灵视觉）、WhiteBoxVisuals（透明材质，Phase 1 已有）
+```
+
 ---
 
 ## 5. 事件字段总表（定义于 `RTT.Core.Events`，不得引用 Gameplay/AI 类型）
@@ -221,7 +237,7 @@ HeroArrivedEvent(Hero, Position)
 HeroStealthChangedEvent(Hero, IsInBush, IsHidden)
 HeroKilledEvent(Hero, Position, KillerGuardId)
 
-CommandStartedEvent(Hero, TargetPosition)
+CommandStartedEvent(Hero, Skill, TargetPosition)          // Skill==None → 移动指令
 CommandFinishedEvent(Hero, Status, LastPosition)
 CommandFailedEvent(Hero, Skill, Reason, TargetPosition, TargetGuardId)
 
