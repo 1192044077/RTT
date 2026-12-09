@@ -1,3 +1,4 @@
+using RTT.Core.Events;
 using UnityEngine;
 
 namespace RTT.Gameplay.Inputs
@@ -31,57 +32,91 @@ namespace RTT.Gameplay.Inputs
         private bool _cancelPressed;
         private bool _toggleShadowPressed;
         private bool _confirmPressed;
+        private bool _restartPressed;
         private Vector3 _lastMousePosition;
         private Ray _pointerRay;
         private bool _hasPointerRay;
 
+        // 结算后锁输入：值在"读取侧"再做门禁，而不是采样时清零。
+        // 因为结算可能发生在同帧中段，采样早就做完了，只有读取侧拦得住这一帧漏出去的指令。
+        private bool _locked;
+        private EventSubscription<LevelEndedEvent> _levelEndedSub;
+
+        /// <summary>本帧是否按下 R（重载关卡）。刻意不受锁输入影响，否则失败后就只能退出 Play 模式。</summary>
+        public bool RestartPressed => _restartPressed;
+
+        /// <summary>输入是否已被锁（关卡结算 / 暂停）。</summary>
+        public bool IsLocked => _locked;
+
         /// <summary>WASD 移动输入，x = 右，y = 前；已做对角归一，长度不超过 1。</summary>
-        public Vector2 MoveAxis => _moveAxis;
+        public Vector2 MoveAxis => _locked ? Vector2.zero : _moveAxis;
 
         /// <summary>本帧滚轮增量（原始值，未乘灵敏度）。</summary>
-        public float ZoomDelta => _zoomDelta;
+        public float ZoomDelta => _locked ? 0f : _zoomDelta;
 
         /// <summary>
         /// 本帧中键拖拽的横向位移，单位像素（未乘灵敏度）；0 表示没有拖拽。
         /// 相机旋转已从 Q/E 改到这里——Q/E 让位给技能 1 / 技能 2。
         /// </summary>
-        public float RotateDragDelta => _rotateDragDelta;
+        public float RotateDragDelta => _locked ? 0f : _rotateDragDelta;
 
         /// <summary>本帧按下的小队编号键：-1 无，0 = 数字 1，1 = 数字 2。</summary>
-        public int SelectSlot => _selectSlot;
+        public int SelectSlot => _locked ? -1 : _selectSlot;
 
         /// <summary>本帧是否按下 Tab（轮切）。</summary>
-        public bool CyclePressed => _cyclePressed;
+        public bool CyclePressed => !_locked && _cyclePressed;
 
         /// <summary>本帧是否按下鼠标左键。</summary>
-        public bool PrimaryPressed => _primaryPressed;
+        public bool PrimaryPressed => !_locked && _primaryPressed;
 
         /// <summary>本帧是否按下鼠标右键（下达指令）。</summary>
-        public bool SecondaryPressed => _secondaryPressed;
+        public bool SecondaryPressed => !_locked && _secondaryPressed;
 
         /// <summary>本帧是否按下 C（切换当前英雄的站立 / 蹲伏）。</summary>
-        public bool ToggleStancePressed => _toggleStancePressed;
+        public bool ToggleStancePressed => !_locked && _toggleStancePressed;
 
         /// <summary>
         /// 本帧按下的技能槽位：-1 无，0 = 技能 1（Q），1 = 技能 2（E）。
         /// 槽位到具体技能的映射由英雄自己的 <c>HeroConfigSO.Skills</c> 顺序决定，这里不写死。
         /// </summary>
-        public int SkillSlotPressed => _skillSlotPressed;
+        public int SkillSlotPressed => _locked ? -1 : _skillSlotPressed;
 
         /// <summary>本帧是否按下 Esc。用于取消技能瞄准态（以及后续取消影子指令）。</summary>
-        public bool CancelPressed => _cancelPressed;
+        public bool CancelPressed => !_locked && _cancelPressed;
 
         /// <summary>本帧是否按下 Shift（开关影子模式）。左右 Shift 都认。</summary>
-        public bool ToggleShadowPressed => _toggleShadowPressed;
+        public bool ToggleShadowPressed => !_locked && _toggleShadowPressed;
 
         /// <summary>本帧是否按下 Enter（影子模式同步执行）。主键盘与小键盘都认。</summary>
-        public bool ConfirmPressed => _confirmPressed;
+        public bool ConfirmPressed => !_locked && _confirmPressed;
 
         /// <summary>本帧烘焙好的鼠标射线；使用前先检查 <see cref="HasPointerRay"/>。</summary>
         public Ray PointerRay => _pointerRay;
 
-        /// <summary>射线是否可用（指针相机存在）。</summary>
-        public bool HasPointerRay => _hasPointerRay;
+        /// <summary>射线是否可用（指针相机存在，且输入未被锁）。</summary>
+        public bool HasPointerRay => !_locked && _hasPointerRay;
+
+        private void OnEnable()
+        {
+            // 关卡结算 → 立刻锁输入。之后所有读取都返回空值，玩家无法再下达或取消任何指令。
+            _levelEndedSub = EventBus.Subscribe<LevelEndedEvent>(OnLevelEnded);
+        }
+
+        private void OnDisable()
+        {
+            _levelEndedSub.Dispose();
+        }
+
+        private void OnLevelEnded(LevelEndedEvent evt)
+        {
+            _locked = true;
+        }
+
+        /// <summary>手动设置输入锁（供 UI 面板在显示期间复用，避免面板上还能点地面）。</summary>
+        public void SetInputLocked(bool locked)
+        {
+            _locked = locked;
+        }
 
         private void Awake()
         {
@@ -173,6 +208,9 @@ namespace RTT.Gameplay.Inputs
             // 免得玩家按了另一半键盘以为功能坏了。
             _toggleShadowPressed = Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift);
             _confirmPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+
+            // R 重载：结算后世界已冻结（timeScale = 0），但 Update 仍会被调用，所以这个键在结算后依然有效。
+            _restartPressed = Input.GetKeyDown(KeyCode.R);
         }
 
         private void SamplePointer()

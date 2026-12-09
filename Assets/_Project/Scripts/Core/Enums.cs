@@ -142,6 +142,38 @@ namespace RTT.Core
     }
 
     /// <summary>
+    /// 关卡目标阶段（规格 §5：阶段 1 消灭红衣目标 → 阶段 2 双人撤离）。
+    /// <para>
+    /// 刻意保留 <see cref="Finished"/>：阶段值本身就是"已结算"的唯一真值，
+    /// 上层不必再额外维护一个 bool，避免两处状态写歪了互相打架。
+    /// </para>
+    /// </summary>
+    public enum LevelObjectiveStage : byte
+    {
+        /// <summary>阶段 1：消灭红衣暗杀目标（撤离区尚未开启）。</summary>
+        EliminateTarget = 0,
+
+        /// <summary>阶段 2：目标已清除，双英雄需全部进入撤离区。</summary>
+        ReachExtraction = 1,
+
+        /// <summary>已结算（胜利或失败），不再接受阶段推进。</summary>
+        Finished = 2,
+    }
+
+    /// <summary>关卡结算结果。UI 据此选择胜利 / 失败面板。</summary>
+    public enum LevelResultType : byte
+    {
+        /// <summary>未结算 / 未提供结果。</summary>
+        None = 0,
+
+        /// <summary>胜利：目标已死且双英雄均已撤离。</summary>
+        Victory = 1,
+
+        /// <summary>失败：任意一名英雄被守卫击杀。</summary>
+        Defeat = 2,
+    }
+
+    /// <summary>
     /// 技能枚举的固定数量。冷却表按 <c>(int)SkillType</c> 直接索引定长数组，
     /// 避免 Dictionary 查找与 GC；新增技能时同步加枚举值并把 Count 加一。
     /// </summary>

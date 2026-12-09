@@ -31,6 +31,8 @@ CommandFailReason { None, NoTarget, InvalidTarget, TargetDead, OutOfRange,
                     OnCooldown, LineOfSightBlocked, PathNotFound, HeroUnavailable,
                     StaleCommand }   // 影子模式同步瞬间指令已失效
 GuardIds.None = -1        GuardAwareness.Max = 100f        GuardAwareness.Normalize(float) -> [0,1]
+LevelObjectiveStage { EliminateTarget=0, ReachExtraction=1, Finished=2 }   // Phase 4
+LevelResultType     { None=0, Victory=1, Defeat=2 }                       // Phase 4
 ```
 
 ### EventBus（static，`T : struct`）
@@ -252,4 +254,31 @@ SkillTargetingChangedEvent(Hero, Skill, IsTargeting)
 ShadowModeToggledEvent(Enabled, TimeScale)
 ShadowCommandQueuedEvent(Hero, Skill, TargetPosition, TargetGuardId, ReplacesExisting)
 ShadowCommandClearedEvent(Hero, AllCleared)
+
+Level:   ObjectiveUpdatedEvent(Stage, TargetGuardId, KillCount)          // 初始化与阶段推进各发一次
+         LevelEndedEvent(Result, ElapsedSeconds, KillCount, WasZeroAlert, HasFallenHero, FallenHero)
+           // ElapsedSeconds 用 unscaled 时间；WasZeroAlert = 整局无任何守卫进过 Alert（Phase 4）
+```
+
+---
+
+## 6. Level（`RTT.Gameplay.Level`，Phase 4）
+
+```
+ExtractionZone      : IsArmed | InsideCount | AreAllHeroesInside
+                      SetArmed(bool)          // 未开启时 AreAllHeroesInside 恒为 false（"目标未死不能撤离"闸门）
+  // 判定方式：每帧读双英雄 transform 做 BoxCollider 范围的 XZ 盒内判定，刻意不用 OnTriggerEnter
+  //（英雄是 NavMeshAgent 驱动、无 Rigidbody，静态 Collider 平移不产生触发事件）。BoxCollider 仅作范围载体。
+LevelTargetMarker   : GuardId | IsDead | IsResolved     // 挂在红衣目标守卫身上，Awake 里解析 IEnemyTarget
+                      // 刻意不引用 GuardController：Gameplay 的 asmdef 不能引用 RTT.AI
+LevelFlowController : Stage | HasEnded | TargetGuardId | RestartLevel()
+  // 订阅 GuardKilledEvent（命中目标 → 阶段 2 + SetArmed(true)）、HeroKilledEvent（→ Defeat）、
+  // GuardStateChangedEvent（记录 WasZeroAlert）；撤离阶段 Update 里读 AreAllHeroesInside → Victory。
+  // 结算：广播 LevelEndedEvent 后 Time.timeScale = 0 冻结世界；Awake 里复位为 1 防跨场景残留。
+  // RestartLevel() 供胜利/失败面板按钮调用（临时可用 R 键，自己读 PlayerInput.RestartPressed）。
+
+PlayerInput（Phase 4 增补）
+  RestartPressed(R，不受锁影响) | IsLocked | SetInputLocked(bool)
+  // 订阅 LevelEndedEvent → _locked = true；所有输入属性在"读取侧"门禁（非采样侧清空），
+  // 这样结算发生在同帧中段时，本帧后续消费者也立刻读到空输入。
 ```
