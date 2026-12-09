@@ -14,9 +14,12 @@
 - **语言**：C#
 - **核心插件/包**：
   - 寻路：`com.unity.ai.navigation` (NavMeshSurface / NavMeshAgent)
-  - 动效：`DOTween`（UI 过渡、图标反馈、相机微震）
-  - 异步：`UniTask`（指令时序、延迟动作、技能前摇；若未引入则用标准协程）
-  - 输入：`Unity Input System` 或标准 `Input`（优先保持单点输入管理）
+  - 动效：`DOTween 1.2.825`（Free，预编译 DLL 置于 `Assets/Plugins/Demigiant/DOTween/`，随 asmdef 自动引用）。
+    ⚠ 只用了核心 API（`DOTween.To` / `Sequence` / `SetUpdate`），未安装 UI/Physics 等 Modules；
+    需要 `Image.DOFade` 之类扩展时再单独放 `DOTweenModuleUI.cs`。
+    ⚠ 所有 UI 补间必须 `SetUpdate(true)`：结算时 `Time.timeScale = 0`，走缩放时间的补间会直接卡住。
+  - 异步：`UniTask` 未引入（需要延迟/时序时用协程或按帧累加）
+  - 输入：标准 `Input`（`PlayerInput` 是唯一读输入的地方）
 - **美术资源**：免费 Low-Poly 场景包 + Mixamo Humanoid 动画重定向
 
 ## 3. 目录结构规范
@@ -42,6 +45,7 @@ Assets/_Project/
     │   ├── Perception/   # 视觉传感器、听觉传感器、警戒值计算
     │   └── StateMachine/ # 守卫 HFSM 基类与各具体状态
     ├── Presentation/     # 表现层（视野锥 Mesh 渲染、幽灵预览、UI、动画驱动、音效监听）
+    │   └── UI/           # Phase 4 战局 HUD 与结算面板（运行时构建 uGUI，零美术资产）
     └── Editor/           # 自定义 Scene 可视化工具（巡逻路线绘制、视野预览）
 
 ## 4. 分层与依赖原则（严格执行）

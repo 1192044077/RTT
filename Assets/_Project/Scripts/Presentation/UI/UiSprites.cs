@@ -1,0 +1,135 @@
+using UnityEngine;
+
+namespace RTT.Presentation
+{
+    /// <summary>
+    /// HUD 用到的运行时贴图：圆角矩形（9 宫格）与圆形（扇形遮罩）。
+    /// <para>
+    /// 从 <see cref="UiKit"/> 拆出来是为了守住单文件 250 行的红线——SDF 光栅化的那几十行
+    /// 与"建 Canvas / 建按钮"没有共同的话题，混在一起只会让两个职责互相拖累。
+    /// </para>
+    /// <para>
+    /// 都是进程内共享的单例贴图：2 张 64/128 的纹理，比每个面板各生成一份省得多；
+    /// <see cref="ResetOnPlay"/> 在进入 Play 时清空静态引用（关闭 Domain Reload 时尤其必要）。
+    /// </para>
+    /// </summary>
+    internal static class UiSprites
+    {
+        private const int RoundedSize = 64;
+        private const int RoundedRadius = 16;
+        private const int CircleSize = 128;
+
+        private static Sprite _rounded;
+        private static Sprite _circle;
+
+        /// <summary>圆角矩形贴图，边框 16px，供 <c>Image.Type.Sliced</c> 拉伸。</summary>
+        internal static Sprite Rounded
+        {
+            get
+            {
+                if (_rounded != null) return _rounded;
+                _rounded = CreateRounded(RoundedSize, RoundedRadius);
+                return _rounded;
+            }
+        }
+
+        /// <summary>圆形贴图，供技能冷却的 Radial360 遮罩使用。</summary>
+        internal static Sprite Circle
+        {
+            get
+            {
+                if (_circle != null) return _circle;
+                _circle = CreateCircle(CircleSize);
+                return _circle;
+            }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetOnPlay()
+        {
+            _rounded = null;
+            _circle = null;
+        }
+
+        /// <summary>按 SDF 光栅化圆角矩形：内部不透明、四角按半径切圆，边缘 1px 抗锯齿。</summary>
+        private static Sprite CreateRounded(int size, int radius)
+        {
+            var texture = CreateTexture("HudRounded", size);
+
+            var pixels = new Color32[size * size];
+            float half = size * 0.5f;
+            float inner = half - radius;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    // 圆角矩形的有符号距离场：两个轴向的"超出一个半径的量"取正部，
+                    // 再减掉半径，得到到边界的有符号距离（内部为负、外部为正）。
+                    float px = Mathf.Abs(x + 0.5f - half) - inner;
+                    float py = Mathf.Abs(y + 0.5f - half) - inner;
+                    float outside = Mathf.Sqrt(Mathf.Max(px, 0f) * Mathf.Max(px, 0f) + Mathf.Max(py, 0f) * Mathf.Max(py, 0f))
+                                    + Mathf.Min(Mathf.Max(px, py), 0f)
+                                    - radius;
+
+                    byte alpha = (byte)(Mathf.Clamp01(0.5f - outside) * 255f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+                }
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply();
+
+            var border = new Vector4(radius, radius, radius, radius);
+            Sprite sprite = Sprite.Create(
+                texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f),
+                100f, 0, SpriteMeshType.FullRect, border);
+            sprite.name = "HudRounded";
+            sprite.hideFlags = HideFlags.DontSave;
+            return sprite;
+        }
+
+        /// <summary>圆形贴图，边缘 1px 抗锯齿。</summary>
+        private static Sprite CreateCircle(int size)
+        {
+            var texture = CreateTexture("HudCircle", size);
+
+            var pixels = new Color32[size * size];
+            float half = size * 0.5f;
+            float radius = half - 1f;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x + 0.5f - half;
+                    float dy = y + 0.5f - half;
+                    float distance = Mathf.Sqrt(dx * dx + dy * dy);
+                    byte alpha = (byte)(Mathf.Clamp01(radius - distance + 0.5f) * 255f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+                }
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply();
+
+            Sprite sprite = Sprite.Create(
+                texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f),
+                100f, 0, SpriteMeshType.FullRect);
+            sprite.name = "HudCircle";
+            sprite.hideFlags = HideFlags.DontSave;
+            return sprite;
+        }
+
+        private static Texture2D CreateTexture(string textureName, int size)
+        {
+            return new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = textureName,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.DontSave,
+            };
+        }
+    }
+}

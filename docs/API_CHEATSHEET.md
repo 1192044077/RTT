@@ -282,3 +282,29 @@ PlayerInput（Phase 4 增补）
   // 订阅 LevelEndedEvent → _locked = true；所有输入属性在"读取侧"门禁（非采样侧清空），
   // 这样结算发生在同帧中段时，本帧后续消费者也立刻读到空输入。
 ```
+
+---
+
+## 7. Presentation / UI（Phase 4，全部运行时构建 uGUI，零美术资产）
+
+> 依赖：`Assets/Plugins/Demigiant/DOTween/`（1.2.825 预编译 DLL，asmdef 自动引用）。
+> 三个 HUD 组件各自建 Canvas（Overlay + CanvasScaler 1920×1080），**不需要绑任何节点引用**；
+> 找不到依赖组件时用 `FindObjectOfType` 兜底。
+
+```
+HeroSkillHud      : 左下角双英雄卡（选中高亮 / 站立蹲伏图标 / Q、E 技能槽 + Radial360 冷却遮罩 + 剩余秒数）
+                  订阅 HeroSwitchedEvent / StanceChangedEvent / SkillCooldownUpdatedEvent / LevelEndedEvent
+                  每帧读 HeroSkillCooldowns.GetRemaining 画进度（事件是节流的，只有开始/结束两个时刻）
+ObjectiveHud      : 右上角目标栏（阶段文案 / 副提示 / 击杀数 / 影子模式 0.50x 徽标）
+                  订阅 ObjectiveUpdatedEvent / GuardKilledEvent / ShadowModeToggledEvent / LevelEndedEvent
+SettlementPanel   : 模态结算弹窗（胜负标题 / 耗时 / 击杀数 / 零警戒徽章 / 失败阵亡英雄 / 快速重试按钮）
+                  订阅 LevelEndedEvent；按钮 → LevelFlowController.RestartLevel()
+                  Awake 后 Canvas.enabled = false，弹窗前不渲染也不吃点击
+ObjectiveWorldMarker : 红衣头上红色菱形 + 垂线，LateUpdate 朝相机 billboard；阶段 2 自动隐藏
+ExtractionHighlight  : 撤离区贴地绿环（半径取自 ExtractionZone 的 BoxCollider），阶段 2 亮起 + 呼吸
+内部基建：UiKit（Canvas/圆角面板/文字/按钮）、UiSprites（圆角与圆形贴图 SDF 光栅化，进程内共享）、
+         HudTween（DOTween 封装，全部 SetUpdate(true) 不受 timeScale 影响）、HeroCardView（单卡视图，非 MonoBehaviour）
+```
+
+**UI 事件解绑约定**：每个组件持 `EventSubscription<T>` 字段，`OnDisable` 与 `OnDestroy` 各 Dispose 一次（幂等）；
+`OnDestroy` 里还要 `Destroy` 自己创建的 Canvas、Material、LineRenderer，并 `RemoveListener` 按钮回调。
