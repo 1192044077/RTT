@@ -70,7 +70,7 @@ namespace RTT.Presentation
             UiKit.Place(_title.rectTransform, new Vector2(0f, 1f), new Vector2(20f, -16f), new Vector2(PanelWidth - 40f, 32f));
 
             _subtitle = UiKit.CreateText(
-                "Subtitle", panel.transform, "目标守卫头顶有红色标记", 15, _dimColor, TextAnchor.MiddleLeft);
+                "Subtitle", panel.transform, "目标守卫脚下有红色光圈", 15, _dimColor, TextAnchor.MiddleLeft);
             UiKit.Place(_subtitle.rectTransform, new Vector2(0f, 1f), new Vector2(20f, -52f), new Vector2(PanelWidth - 40f, 24f));
 
             _killText = UiKit.CreateText("KillCount", panel.transform, "击杀  0", 15, _accentColor, TextAnchor.MiddleLeft);
@@ -91,7 +91,7 @@ namespace RTT.Presentation
                 case LevelObjectiveStage.EliminateTarget:
                     _title.text = "消灭红衣目标";
                     _title.color = _textColor;
-                    _subtitle.text = "目标守卫头顶有红色标记";
+                    _subtitle.text = "目标守卫脚下有红色光圈";
                     break;
 
                 case LevelObjectiveStage.ReachExtraction:

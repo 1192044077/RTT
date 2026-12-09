@@ -16,8 +16,8 @@ TagManager:
   - Hero
   - Enemy
   - Corpse
-  - 
-  - 
+  - XRayHero
+  - XRayGuard
   - 
   - 
   - 

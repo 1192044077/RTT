@@ -5,7 +5,9 @@
         "RTT.Core",
         "RTT.Data",
         "RTT.Gameplay",
-        "RTT.AI"
+        "RTT.AI",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

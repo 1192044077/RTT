@@ -336,4 +336,23 @@ Editor：Tools/RTT/角色动画/{1. 生成动画配置 (SO)，2. 挂接模型到
   // 2 实例化低模 → 关白盒身体 MeshRenderer（保留 Collider）→ 挂驱动并接线，全程 Undo，可重复执行
 ShadowGhostView      : 传入 SkinnedMeshRenderer 时用 BakeMesh 烘当前姿势做半透明剪影（CapturePose 在显形时调一次），
                        传 null 自动退回白盒胶囊
+
+XRay（Phase 4 Task 4）
+XRaySilhouetteFeature（ScriptableRendererFeature，装在 URP-Renderer.asset 的子资产）
+  Settings: passEvent(默认 AfterRenderingTransparents) / occluderLayerMask(1<<6) /
+            heroLayerMask(1<<11) / guardLayerMask(1<<12) /
+            occluderDepthMaterial / heroSilhouetteMaterial / guardSilhouetteMaterial
+  // 自带一张 R32_SFloat 的 RTHandle：只把 Obstacle 层刷成"视空间距离(米)"，清屏值 100000
+  // 再画角色剪影 → Shader 采样该图，clip(viewDepth - occluderDepth - _DepthBias) 只留被挡像素
+  // **完全不读硬件深度 / _CameraDepthTexture**：本工程 URP 14 在 DrawOpaqueObjects 之后会 Clear 深度，
+  //   CopyDepth 拷到空深度，任何深度比较方案都不可靠（实测 Greater 全显示、Less 全不显示）
+  DrawLayer: 过滤用**原材质**队列（角色/墙体都是 Opaque），overrideMaterial 换成剪影/深度材质
+XRayLayers           : HeroName="XRayHero"(slot 11) / GuardName="XRayGuard"(slot 12) | Hero/Guard(层索引) | IsConfigured
+                       // 仅用于剪影 Pass 的层筛选，不参与任何物理查询；模型常驻这两层（相机剔除掩码为 Everything）
+XRaySilhouette.shader: 采样 _XRayOccluderDepthTex 做 clip；Blend SrcAlpha OneMinusSrcAlpha / ZWrite Off / ZTest Always
+  属性：_BaseColor(含 A 通透度) / _RimColor / _RimPower / _RimStrength / _PulseSpeed / _PulseAmount / _DepthBias(米)
+XRayOccluderDepth.shader: 只写视空间线性距离（-TransformWorldToView(ws).z），ZWrite On / ZTest LEqual
+Editor：Tools/RTT/X-Ray/{1. 生成剪影材质（3 份），2. 一键接入}
+  // 2 = 建层 → 角色模型固定到 11/12（旧 tagger 组件会被删掉）→ 在 URP-Renderer.asset 里
+  //     建 XRaySilhouetteFeature 子资产并接好三份材质 / 层掩码 → 停用旧的 XRay Hero/Guard Render Objects
 ```
