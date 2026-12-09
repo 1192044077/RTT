@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 34a56aede614305449cce85f678cddb3, type: 3}
+  m_Name: CharAnim_Blade
+  m_EditorClassIdentifier: 
+  _idle: {fileID: -5252816984213320552, guid: 47ee34e783e778e44a234949038eaa4e, type: 3}
+  _walk: {fileID: -3419257869308726280, guid: 47ee34e783e778e44a234949038eaa4e, type: 3}
+  _sprint: {fileID: 6861445081996442198, guid: 47ee34e783e778e44a234949038eaa4e, type: 3}
+  _crouch: {fileID: -6539506098491636239, guid: 47ee34e783e778e44a234949038eaa4e, type: 3}
+  _attack: {fileID: -2493277499941417448, guid: 47ee34e783e778e44a234949038eaa4e, type: 3}
+  _throwAttack: {fileID: 7257338307001269173, guid: 47ee34e783e778e44a234949038eaa4e, type: 3}
+  _rangedAttack: {fileID: -4501595119538727285, guid: 47ee34e783e778e44a234949038eaa4e, type: 3}
+  _carry: {fileID: 5706841702965956000, guid: 47ee34e783e778e44a234949038eaa4e, type: 3}
+  _die: {fileID: -5455075036266976943, guid: 47ee34e783e778e44a234949038eaa4e, type: 3}
+  _walkStrideSpeed: 4
+  _sprintStrideSpeed: 6.5
+  _crouchStrideSpeed: 2.4

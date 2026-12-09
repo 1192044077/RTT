@@ -27,7 +27,7 @@ namespace RTT.Presentation
         private float _thickness = 0.02f;
 
         [SerializeField]
-        [Tooltip("离地高度偏移，避免与地面 Z-Fighting。")]
+        [Tooltip("离地高度偏移，避免与地面 Z-Fighting。脚底位置已由碰撞体自动求出，这里只是贴地微调。")]
         private float _groundOffset = 0.02f;
 
         [SerializeField]
@@ -36,16 +36,19 @@ namespace RTT.Presentation
 
         private EventSubscription<HeroSwitchedEvent> _selectionSubscription;
         private HeroUnit[] _heroes;
+        private float[] _footDrops;
         private GameObject _ring;
         private Transform _ringTransform;
         private Material _material;
         private HeroUnit _currentHero;
+        private float _currentFootDrop;
         private bool _warnedMissingHero;
 
         private void Awake()
         {
             // 一次性查找：把 HeroId 映射到场景中的英雄，之后不再搜索。
             _heroes = FindObjectsOfType<HeroUnit>();
+            CacheFootDrops();
 
             // 必须留字段持有：材质是运行时 new 出来的，不缓存就无从销毁。
             _material = WhiteBoxVisuals.CreateTransparentMaterial(_color);
@@ -84,12 +87,18 @@ namespace RTT.Presentation
             if (_ring.activeSelf != visible) _ring.SetActive(visible);
             if (!visible) return;
 
-            _ringTransform.position = _currentHero.transform.position + Vector3.up * _groundOffset;
+            // 英雄根节点在胶囊中心（y ≈ 1m），直接用它会让光环悬在半空；
+            // 减掉开场缓存的"根→脚底"距离，光环就落在地面上。
+            Vector3 position = _currentHero.transform.position;
+            position.y += _groundOffset - _currentFootDrop;
+            _ringTransform.position = position;
         }
 
         private void OnHeroSwitched(HeroSwitchedEvent evt)
         {
-            _currentHero = FindHero(evt.Current);
+            int index = FindHeroIndex(evt.Current);
+            _currentHero = index >= 0 ? _heroes[index] : null;
+            _currentFootDrop = index >= 0 ? _footDrops[index] : 0f;
 
             if (_currentHero != null || _warnedMissingHero) return;
 
@@ -97,14 +106,45 @@ namespace RTT.Presentation
             Debug.LogWarning($"[HeroSelectionFeedback] 在场景中找不到 HeroId={evt.Current} 的英雄，光环不会显示。");
         }
 
-        private HeroUnit FindHero(HeroId id)
+        /// <summary>
+        /// 缓存每个英雄"根节点 → 脚底"的竖直距离。
+        /// <para>
+        /// 只在开场（站立）算一次：蹲伏会把英雄根节点纵向压扁，
+        /// 若每帧读 <c>lossyScale</c>，光环会跟着下蹲一起往上浮。
+        /// </para>
+        /// </summary>
+        private void CacheFootDrops()
+        {
+            _footDrops = new float[_heroes.Length];
+
+            for (int i = 0; i < _heroes.Length; i++)
+            {
+                _footDrops[i] = ResolveFootDrop(_heroes[i]);
+            }
+        }
+
+        private static float ResolveFootDrop(HeroUnit hero)
+        {
+            if (hero == null) return 0f;
+
+            CapsuleCollider capsule = hero.GetComponent<CapsuleCollider>();
+            if (capsule == null) capsule = hero.GetComponentInChildren<CapsuleCollider>(true);
+            if (capsule == null) return 0f;
+
+            float scaleY = Mathf.Abs(hero.transform.lossyScale.y);
+            if (scaleY < 0.0001f) scaleY = 1f;
+
+            return Mathf.Max(0f, (capsule.height * 0.5f - capsule.center.y) * scaleY);
+        }
+
+        private int FindHeroIndex(HeroId id)
         {
             for (int i = 0; i < _heroes.Length; i++)
             {
                 HeroUnit hero = _heroes[i];
-                if (hero != null && hero.Id == id) return hero;
+                if (hero != null && hero.Id == id) return i;
             }
-            return null;
+            return -1;
         }
     }
 }

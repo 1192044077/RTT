@@ -308,3 +308,32 @@ ExtractionHighlight  : 撤离区贴地绿环（半径取自 ExtractionZone 的 B
 
 **UI 事件解绑约定**：每个组件持 `EventSubscription<T>` 字段，`OnDisable` 与 `OnDestroy` 各 Dispose 一次（幂等）；
 `OnDestroy` 里还要 `Destroy` 自己创建的 Canvas、Material、LineRenderer，并 `RemoveListener` 按钮回调。
+
+---
+
+## 8. Presentation / Characters（Phase 4 动画驱动，Playables 建图，无 AnimatorController）
+
+```
+CharacterAnimationSetSO : Idle/Walk/Sprint/Crouch/Attack/ThrowAttack/RangedAttack/Carry/Die（AnimationClip）
+                          WalkStrideSpeed | SprintStrideSpeed | CrouchStrideSpeed（m/s，1 倍速对应的前进速度）
+                          IsUsable（至少要有 idle + die）
+AnimationPlayableSet    : Build(Animator, SO) | IsValid | Length(Slot) | HasClip(Slot)
+                          ClearTargets / SetTarget(Slot, w) / Apply(dt, fadeSpeed) / Restart(Slot)
+                          Advance(Slot, dt, rate) -> bool 播完 | SetSpeed(Slot, k) | Dispose()
+                          // Slot = Idle/Walk/Sprint/Crouch/Carry/Attack/Throw/Ranged/Die（顺序即混合器端口号）
+CharacterAnimationDriver（abstract）  : IsDead | Playables
+  [SerializeField] _set / _visual / _visualYawOffset / _groundOffset / _followSmoothTime / _yawDegreesPerSecond
+  子类只实现 HorizontalSpeed（+ 可选 BaseSlot / IsSprinting），在 OnDriverAwake 里订阅事件，
+  OnDriverDestroy 里退订（**不要自己写 Awake/OnDestroy**，会盖掉基类）。
+  播放速度 = 实际速度 / 步幅速度（夹 0.55~1.9）；视觉根在 LateUpdate 做 SmoothDamp 跟随 + Y 轴朝向缓动。
+HeroAnimationDriver : 读 NavMeshAgent.velocity / HeroMotor.Stance / HeroCarryState.IsCarrying
+  订阅 CommandStarted（记 Skill）→ CommandFinished(Succeeded)（播 Attack/Throw/Ranged）、
+  CommandFailed（清 pending）、HeroKilledEvent（倒地定格）
+GuardAnimationDriver : 读 GuardController.Agent.velocity；GuardKilledEvent 匹配 ID + 轮询 GuardController.IsDead 双通道倒地
+CharacterVisualSync （internal）：SmoothDamp 位置 + MoveTowardsAngle 朝向 + 保留模型轴向修正（只叠加 Y 轴）
+Editor：Tools/RTT/角色动画/{1. 生成动画配置 (SO)，2. 挂接模型到英雄与守卫}
+  // 1 从 FBX 子资产按 take 名填 SO，步幅取 HeroConfigSO/GuardConfigSO 的真实移速
+  // 2 实例化低模 → 关白盒身体 MeshRenderer（保留 Collider）→ 挂驱动并接线，全程 Undo，可重复执行
+ShadowGhostView      : 传入 SkinnedMeshRenderer 时用 BakeMesh 烘当前姿势做半透明剪影（CapturePose 在显形时调一次），
+                       传 null 自动退回白盒胶囊
+```

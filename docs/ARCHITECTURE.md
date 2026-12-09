@@ -45,7 +45,8 @@ Assets/_Project/
     │   ├── Perception/   # 视觉传感器、听觉传感器、警戒值计算
     │   └── StateMachine/ # 守卫 HFSM 基类与各具体状态
     ├── Presentation/     # 表现层（视野锥 Mesh 渲染、幽灵预览、UI、动画驱动、音效监听）
-    │   └── UI/           # Phase 4 战局 HUD 与结算面板（运行时构建 uGUI，零美术资产）
+    │   ├── UI/           # Phase 4 战局 HUD 与结算面板（运行时构建 uGUI，零美术资产）
+    │   └── Characters/   # Phase 4 动画驱动层（Playables 建图，无 AnimatorController）
     └── Editor/           # 自定义 Scene 可视化工具（巡逻路线绘制、视野预览）
 
 ## 4. 分层与依赖原则（严格执行）
@@ -62,6 +63,9 @@ Assets/_Project/
 - **Command Pattern**：所有玩家下达的动作（移动、暗杀、投石、远程击杀、藏尸）统一封装为 Command 对象，实时模式与影子模式共用同一套执行逻辑。
 - **HFSM（分层状态机）**：守卫 AI 采用独立状态类（Enter / Tick / Exit），避免在 `Update` 中写巨型 `switch-case`。
 - **EventBus / Observer**：跨模块通信（听觉广播、警戒联动、UI 刷新、关卡结算）全部事件化。
+- **动画不建状态机**：角色动画走 `Playables`（`AnimationMixerPlayable` + 权重混合），**不生成 AnimatorController**。
+  速度→权重→播放倍数的映射全是代码，天然避免把游戏判定塞进 `StateMachineBehaviour`；
+  滑步补偿靠 `实际速度 / 步幅速度`（步幅来自 `CharacterAnimationSetSO`），改玩法移速不需要重配动画。
 
 ## 6. AI 协作编码守则（给 Cursor / Claude Code 的硬性约束）
 - **禁止上帝类**：不要把视野计算、输入分发、UI 开关全塞进 `GameManager`。每个类保持单一职责，单个文件尽量控制在 250 行以内。

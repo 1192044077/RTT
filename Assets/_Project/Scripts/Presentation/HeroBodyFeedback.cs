@@ -5,9 +5,14 @@ using UnityEngine;
 namespace RTT.Presentation
 {
     /// <summary>
-    /// 英雄本体的白盒反馈：蹲伏时纵压缩放 + 变色，草丛隐身时切半透明。
+    /// 英雄本体的白盒反馈：蹲伏时纵向压缩 + 变色，草丛隐身时切半透明。
     /// 全部状态来自事件（<see cref="StanceChangedEvent"/> / <see cref="HeroStealthChangedEvent"/>），
     /// 不轮询 <see cref="HeroMotor"/> 的任何运行时状态。
+    /// <para>
+    /// <b>换成低模后蹲伏姿态由模型自带的 crouch 动画表达</b>，此时本组件不再压扁视觉节点
+    /// （压扁会得到"矮胖人形"，而且和 <see cref="CharacterAnimationDriver"/> 的视觉根同步抢 Transform），
+    /// 也不再做蹲伏染色。压缩/变色只在没接动画驱动（纯白盒）时生效，作为旧场景的兜底。
+    /// </para>
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class HeroBodyFeedback : MonoBehaviour
@@ -18,10 +23,10 @@ namespace RTT.Presentation
         private HeroUnit _hero;
 
         [SerializeField]
-        [Tooltip("被缩放的视觉节点，留空时使用渲染器所在节点。")]
+        [Tooltip("被缩放的视觉节点，留空时使用第一个渲染器所在节点。")]
         private Transform _visualTransform;
 
-        [Header("蹲伏")]
+        [Header("蹲伏（仅在未接模型动画时生效）")]
         [SerializeField]
         [Min(0.1f)]
         [Tooltip("蹲伏时纵向缩放比例。")]
@@ -50,9 +55,10 @@ namespace RTT.Presentation
         private EventSubscription<StanceChangedEvent> _stanceSubscription;
         private EventSubscription<HeroStealthChangedEvent> _stealthSubscription;
 
-        private MeshRenderer _renderer;
-        private Material _material;
-        private Color _baseColor = Color.white;
+        private HeroBodyMaterials _materials;
+
+        // 模型接管姿态后既不再压缩，也不再染色。
+        private bool _poseFromModel;
 
         private float _targetCrouch;
         private float _crouchBlend;
@@ -71,14 +77,12 @@ namespace RTT.Presentation
             if (_hero == null) _hero = GetComponent<HeroUnit>();
             if (_hero == null) _hero = GetComponentInParent<HeroUnit>();
 
-            // 先找同物体，再找子级（含未激活）：英雄的渲染节点可能被拆到子物体下。
-            _renderer = GetComponent<MeshRenderer>();
-            if (_renderer == null) _renderer = GetComponentInChildren<MeshRenderer>(true);
+            _materials = HeroBodyMaterials.Create(this);
 
-            if (_hero == null || _renderer == null)
+            if (_hero == null || !_materials.IsValid)
             {
                 string missing = _hero == null ? "HeroUnit" : string.Empty;
-                if (_renderer == null) missing += (missing.Length > 0 ? " 与 " : string.Empty) + "MeshRenderer";
+                if (!_materials.IsValid) missing += (missing.Length > 0 ? " 与 " : string.Empty) + "Renderer";
 
                 Debug.LogError(
                     $"[HeroBodyFeedback] {name} 上找不到 {missing}，组件已禁用。\n" +
@@ -87,11 +91,10 @@ namespace RTT.Presentation
                 return;
             }
 
-            // 必须用实例化材质：改 sharedMaterial 会把另一个英雄一起改掉。
-            _material = _renderer.material;
-            _baseColor = WhiteBoxVisuals.GetColor(_material);
+            if (_visualTransform == null) _visualTransform = _materials.FirstTransform;
 
-            if (_visualTransform == null) _visualTransform = _renderer.transform;
+            // 有模型动画驱动时，蹲伏交给 crouch 片段，本组件只保留隐身透明度。
+            _poseFromModel = GetComponentInChildren<HeroAnimationDriver>(true) != null;
         }
 
         private void OnEnable()
@@ -114,8 +117,7 @@ namespace RTT.Presentation
             _stanceSubscription.Dispose();
             _stealthSubscription.Dispose();
 
-            // renderer.material 是运行时克隆出来的实例，不销毁会随每次进出关卡累积。
-            if (_material != null) Destroy(_material);
+            _materials?.Destroy();
         }
 
         private void Update()
@@ -131,7 +133,7 @@ namespace RTT.Presentation
             if (_isTransparent && _targetAlpha >= 0.999f && _alpha >= 0.999f)
             {
                 _isTransparent = false;
-                WhiteBoxVisuals.SetTransparent(_material, false);
+                _materials.SetTransparent(false);
 
                 // 强制再写一次颜色：alpha 必须真正落到材质上，否则残留在 0.999 附近。
                 _appliedAlpha = -1f;
@@ -150,7 +152,7 @@ namespace RTT.Presentation
         {
             if (evt.Hero != _hero.Id) return;
 
-            _targetCrouch = evt.IsCrouching ? 1f : 0f;
+            _targetCrouch = evt.IsCrouching && !_poseFromModel ? 1f : 0f;
         }
 
         private void OnStealthChanged(HeroStealthChangedEvent evt)
@@ -165,7 +167,7 @@ namespace RTT.Presentation
             if (_isTransparent) return;
 
             _isTransparent = true;
-            WhiteBoxVisuals.SetTransparent(_material, true);
+            _materials.SetTransparent(true);
         }
 
         private void ApplyVisual()
@@ -173,26 +175,20 @@ namespace RTT.Presentation
             _appliedCrouch = _crouchBlend;
             _appliedAlpha = _alpha;
 
+            _materials.Apply(_crouchTint, _crouchBlend, _alpha, !_poseFromModel);
+
+            if (_poseFromModel || _visualTransform == null) return;
+
             Vector3 scale = _visualTransform.localScale;
             scale.y = Mathf.Lerp(1f, _crouchScaleY, _crouchBlend);
             _visualTransform.localScale = scale;
-
-            Color color = Color.Lerp(_baseColor, _crouchTint, _crouchBlend);
-            color.a = _alpha;
-            WhiteBoxVisuals.SetColor(_material, color);
         }
 
         /// <summary>被禁用或销毁时还原视觉，避免留下"压缩且半透明"的残影。</summary>
         private void RestoreVisual()
         {
-            if (_material == null) return;
-
-            WhiteBoxVisuals.SetTransparent(_material, false);
             _isTransparent = false;
-
-            Color color = _baseColor;
-            color.a = 1f;
-            WhiteBoxVisuals.SetColor(_material, color);
+            _materials?.Restore();
 
             if (_visualTransform != null)
             {

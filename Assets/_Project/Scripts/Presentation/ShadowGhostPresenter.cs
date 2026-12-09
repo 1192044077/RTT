@@ -121,6 +121,9 @@ namespace RTT.Presentation
             slot.GuardId = evt.TargetGuardId;
             slot.StaticTarget = evt.TargetPosition;
             slot.Active = true;
+
+            // 先烘当前姿势再显形：残影应该是"此刻本体的影子"，而不是模型导入时的 T-Pose。
+            slot.View.CapturePose();
             slot.View.SetVisible(true);
 
             // 立刻摆到位再等下一帧 Update 精修：否则会有一帧闪在原点。
@@ -163,7 +166,11 @@ namespace RTT.Presentation
 
             slot = new Slot
             {
-                View = new ShadowGhostView(hero, hero == HeroId.Crow ? _crowColor : _bladeColor, transform),
+                View = new ShadowGhostView(
+                    hero,
+                    hero == HeroId.Crow ? _crowColor : _bladeColor,
+                    transform,
+                    FindHeroMeshes(hero)),
             };
 
             _slots[index] = slot;
@@ -218,6 +225,16 @@ namespace RTT.Presentation
             }
 
             return null;
+        }
+
+        /// <summary>残影要烘的全部蒙皮网格：低模把头和身体拆成两个 SMR，只取第一个会得到"无头剪影"。</summary>
+        private SkinnedMeshRenderer[] FindHeroMeshes(HeroId hero)
+        {
+            Transform heroTransform = FindHero(hero);
+            if (heroTransform == null) return null;
+
+            SkinnedMeshRenderer[] meshes = heroTransform.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            return meshes.Length > 0 ? meshes : null;
         }
 
         private void DisposeSubscriptions()
