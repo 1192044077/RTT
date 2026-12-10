@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.coplaydev.unity-mcp": "https://github.com/CoplayDev/unity-mcp.git?path=/MCPForUnity#main",
     "cn.tuanjie.codely.bridge": "1.0.96",
     "com.unity.ai.navigation": "file:com.unity.ai.navigation-1.1.7.tgz",
     "com.unity.collab-proxy": "2.12.4",

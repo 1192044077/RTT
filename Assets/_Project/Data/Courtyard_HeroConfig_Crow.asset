@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab183aef224ff2040aa88d310152580d, type: 3}
+  m_Name: Courtyard_HeroConfig_Crow
+  m_EditorClassIdentifier: 
+  _heroId: 1
+  _walkSpeed: 3.6
+  _crouchSpeed: 2.2
+  _sprintSpeed: 6
+  _turnAngularSpeed: 720
+  _sprintNoiseRadius: 5.5
+  _skills:
+  - {fileID: 11400000, guid: 8067da7619c647a6ba15846880576e68, type: 2}
+  - {fileID: 11400000, guid: 151675a4da8c4dbea2663f499707397a, type: 2}

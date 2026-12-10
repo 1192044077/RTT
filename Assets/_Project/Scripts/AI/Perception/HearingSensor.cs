@@ -162,7 +162,7 @@ namespace RTT.AI.Perception
 
             if (_logHeardSounds)
             {
-                Debug.Log($"[HearingSensor] {name} 听见 {evt.Type}：直线 {straightDistance:F1}m / 路径 {pathLength:F1}m → {evt.Position}");
+                GameLog.Verbose($"[HearingSensor] {name} 听见 {evt.Type}：直线 {straightDistance:F1}m / 路径 {pathLength:F1}m → {evt.Position}");
             }
         }
 
@@ -192,7 +192,7 @@ namespace RTT.AI.Perception
         {
             if (!_logHeardSounds) return;
 
-            Debug.Log($"[HearingSensor] {name} 忽略 {evt.Type}：{reason}");
+            GameLog.Verbose($"[HearingSensor] {name} 忽略 {evt.Type}：{reason}");
         }
 
         private void OnDrawGizmosSelected()

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab183aef224ff2040aa88d310152580d, type: 3}
+  m_Name: Courtyard_HeroConfig_Blade
+  m_EditorClassIdentifier: 
+  _heroId: 0
+  _walkSpeed: 4.5
+  _crouchSpeed: 2.6
+  _sprintSpeed: 7
+  _turnAngularSpeed: 720
+  _sprintNoiseRadius: 6
+  _skills:
+  - {fileID: 11400000, guid: b83583be7e8245d6bc4eee8d73139b6d, type: 2}
+  - {fileID: 11400000, guid: 30d10613b9d34f35878281f28351a88a, type: 2}

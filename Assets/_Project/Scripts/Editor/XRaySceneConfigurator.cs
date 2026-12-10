@@ -1,3 +1,4 @@
+using RTT.Core;
 using RTT.Presentation;
 using UnityEditor;
 using UnityEngine;
@@ -120,7 +121,8 @@ namespace RTT.EditorTools
             if (settings == null) return;
 
             settings.FindPropertyRelative("passEvent").intValue = (int)RenderPassEvent.AfterRenderingTransparents;
-            settings.FindPropertyRelative("occluderLayerMask").intValue = 1 << 6;
+            // 遮挡层 = 墙 + 草丛：草丛是不透明可进入的遮挡物，蹲在里面的人要靠 X-Ray 出剪影才看得见。
+            settings.FindPropertyRelative("occluderLayerMask").intValue = OccluderMask();
             settings.FindPropertyRelative("heroLayerMask").intValue = 1 << heroLayer;
             settings.FindPropertyRelative("guardLayerMask").intValue = 1 << guardLayer;
             settings.FindPropertyRelative("occluderDepthMaterial").objectReferenceValue = occluderMaterial;
@@ -169,6 +171,22 @@ namespace RTT.EditorTools
 
             Animator animator = driver.GetComponentInChildren<Animator>(true);
             return animator != null ? animator.transform : null;
+        }
+
+        /// <summary>
+        /// 遮挡层掩码：Obstacle(6) + Bush(7)。
+        /// 草丛是不透明可进入的遮挡物，本体必须参与遮挡深度，蹲在里面的人才会像墙后一样出剪影。
+        /// </summary>
+        private static int OccluderMask()
+        {
+            int obstacle = LayerMask.NameToLayer(GameLayers.ObstacleName);
+            int bush = LayerMask.NameToLayer(GameLayers.BushName);
+
+            // 层名被改坏时退回工程约定的固定槽位，避免一键接入写出 0 掩码（等于关掉整条 X-Ray）。
+            if (obstacle < 0) obstacle = 6;
+            if (bush < 0) bush = 7;
+
+            return (1 << obstacle) | (1 << bush);
         }
 
         /// <summary>层不存在时写入指定槽位；槽位被别的名字占用则报错而不是覆盖。</summary>

@@ -27,8 +27,8 @@ namespace RTT.Presentation
         {
             public RenderPassEvent passEvent = RenderPassEvent.AfterRenderingTransparents;
 
-            [Tooltip("遮挡物层（墙 / 屋檐）。默认 Obstacle(6)。")]
-            public LayerMask occluderLayerMask = 1 << 6;
+            [Tooltip("遮挡物层（墙 / 屋檐 / 不透明草丛）。默认 Obstacle(6) + Bush(7)：草丛改成不透明后，蹲在里面的人要出剪影。")]
+            public LayerMask occluderLayerMask = (1 << 6) | (1 << 7);
 
             [Tooltip("英雄模型层。默认 XRayHero(11)。")]
             public LayerMask heroLayerMask = 1 << 11;
@@ -151,6 +151,7 @@ namespace RTT.Presentation
                     Matrix4x4 rtProjection = GL.GetGPUProjectionMatrix(cameraData.GetProjectionMatrix(), true);
 
                     // ① 清空自建颜色+深度 RT，把所有遮挡物刷成"到相机的线性距离"（强制按离屏纹理投影矩阵渲染）
+                    // 遮挡材质已改为 ZWrite Off + BlendOp Min（逐像素取最近遮挡物），深度缓冲只是兼容保留，不再参与判定。
                     CoreUtils.SetRenderTarget(
                         cmd,
                         _occluderColorHandle,
@@ -192,7 +193,9 @@ namespace RTT.Presentation
 
             /// <summary>
             /// 按层筛选并强制替换材质绘制一遍。
-            /// 注意：过滤用的是<b>原材质</b>的队列（角色 / 墙体都是 Opaque），不是剪影材质的 Transparent 队列。
+            /// 队列用 <see cref="RenderQueueRange.all"/>：剪影只关心"这一层有哪些渲染器"，不关心原材质是不是 Opaque。
+            /// 早期用的是 <c>RenderQueueRange.opaque</c>——角色一旦被切成 Transparent（隐身淡出、选中高亮），
+            /// 剪影就会凭空消失，且很难联想到是"材质队列"报的错，所以这里刻意放宽。
             /// </summary>
             private void DrawLayer(
                 ScriptableRenderContext context,
@@ -202,11 +205,11 @@ namespace RTT.Presentation
             {
                 if (overrideMaterial == null) return;
 
-                DrawingSettings drawingSettings = CreateDrawingSettings(ShaderTags, ref renderingData, SortingCriteria.CommonOpaque);
+                DrawingSettings drawingSettings = CreateDrawingSettings(ShaderTags, ref renderingData, SortingCriteria.CommonTransparent);
                 drawingSettings.overrideMaterial = overrideMaterial;
                 drawingSettings.overrideMaterialPassIndex = 0;
 
-                var filteringSettings = new FilteringSettings(RenderQueueRange.opaque, layerMask.value);
+                var filteringSettings = new FilteringSettings(RenderQueueRange.all, layerMask.value);
                 context.DrawRenderers(renderingData.cullResults, ref drawingSettings, ref filteringSettings);
             }
 

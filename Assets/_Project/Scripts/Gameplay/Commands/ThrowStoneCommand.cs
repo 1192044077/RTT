@@ -194,7 +194,7 @@ namespace RTT.Gameplay.Commands
 
             EventBus.Publish(new SoundEmittedEvent(_landingPoint, _config.NoiseRadius, SoundType.StoneThrow));
 
-            Debug.Log($"[ThrowStone] {_hero} 石子落点 {_landingPoint}（半径 {_config.NoiseRadius:F1}m）");
+            GameLog.Verbose($"[ThrowStone] {_hero} 石子落点 {_landingPoint}（半径 {_config.NoiseRadius:F1}m）");
         }
 
         private bool IsLandingInRange()

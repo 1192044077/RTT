@@ -327,7 +327,7 @@ namespace RTT.AI.StateMachine
 
             EventBus.Publish(new GuardKilledEvent(GuardId, transform.position, _killer));
 
-            Debug.Log($"[Guard] 守卫 #{GuardId} 被击杀，已转为尸体（位置 {transform.position}）。");
+            GameLog.Verbose($"[Guard] 守卫 #{GuardId} 被击杀，已转为尸体（位置 {transform.position}）。");
         }
 
         /// <summary>朝世界某点转身（只取 XZ 方向）。</summary>

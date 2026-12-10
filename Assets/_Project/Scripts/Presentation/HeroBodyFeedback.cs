@@ -11,7 +11,8 @@ namespace RTT.Presentation
     /// <para>
     /// <b>换成低模后蹲伏姿态由模型自带的 crouch 动画表达</b>，此时本组件不再压扁视觉节点
     /// （压扁会得到"矮胖人形"，而且和 <see cref="CharacterAnimationDriver"/> 的视觉根同步抢 Transform），
-    /// 也不再做蹲伏染色。压缩/变色只在没接动画驱动（纯白盒）时生效，作为旧场景的兜底。
+    /// 也不再做蹲伏染色、<b>不再做隐身半透明</b>（改由 X-Ray 剪影表现）。
+    /// 压缩 / 变色 / 淡出只在没接动画驱动（纯白盒）时生效，作为旧场景的兜底。
     /// </para>
     /// </summary>
     [DisallowMultipleComponent]
@@ -159,10 +160,12 @@ namespace RTT.Presentation
         {
             if (evt.Hero != _hero.Id) return;
 
-            _targetAlpha = evt.IsHidden ? _hiddenAlpha : 1f;
+            // 接了模型动画后，隐身表现交给 X-Ray 剪影：这里绝不能再把材质切成半透明。
+            // 切透明会把材质推到 Transparent 队列，而 X-RaySilhouetteFeature 是按 RenderQueueRange 过滤角色的，
+            // 一旦离开 Opaque 队列，剪影就整个消失——患者症状正是「蹲在草里只看得到武器，看不到自己的剪影」。
+            _targetAlpha = evt.IsHidden && !_poseFromModel ? _hiddenAlpha : 1f;
 
-            // 进入隐身必须立刻切透明，否则在不透明材质上改 alpha 不会生效。
-            if (!evt.IsHidden) return; // 显形不急：等 Update 里的淡入结束再切回 Opaque
+            if (!evt.IsHidden || _poseFromModel) return; // 显形不急：等 Update 里的淡入结束再切回 Opaque
 
             if (_isTransparent) return;
 

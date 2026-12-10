@@ -1,10 +1,17 @@
 Shader "RTT/XRayOccluderDepth"
 {
-    // 把"遮挡物"（墙 / 屋檐，Layer 6）的视空间线性距离（单位：米，恒为正）刷进一张 R32_SFloat 的 RT。
+    // 把"遮挡物"（墙 / 屋檐 / 不透明草丛）的视空间线性距离（单位：米，恒为正）刷进一张 R32_SFloat 的 RT。
     // 这张 RT 由 XRaySilhouetteFeature 自己创建与清屏，与 URP 的深度附件、_CameraDepthTexture 完全无关。
     //
-    // 为什么不写硬件深度：Reversed-Z / Normal-Z / 平台差异会让 ZTest 的方向反掉；
+    // 为什么不用硬件深度：Reversed-Z / Normal-Z / 平台差异会让 ZTest 的方向反掉；
     // 直接存"米"就不会有方向问题，比较时也只是两个正数相减。
+    //
+    // 为什么关闭深度测试、改用 BlendOp Min：
+    //   同一个像素上可能有多层遮挡物（草丛在房间内、墙在房间外）。必须取"最近的那一层"，
+    //   否则角色会被判成"比遮挡物更近"而被剪影裁掉——这正是"蹲进草丛看不到自己剪影"的根因。
+    //   靠 ZTest 取最近不可靠：Unity 在 D3D 是 Reversed-Z（近处深度值大），
+    //   ZTest LEqual 反而会让更远的墙覆盖更近的草。改用颜色缓冲的逐像素 MIN 混合，
+    //   与 Z 方向、平台、绘制顺序全部无关（清屏值 NoOccluderDepth=10000 天然作为上界）。
 
     SubShader
     {
@@ -20,9 +27,13 @@ Shader "RTT/XRayOccluderDepth"
             Name "XRayOccluderDepth"
             Tags { "LightMode" = "SRPDefaultUnlit" }
 
-            ZWrite On
-            ZTest LEqual
+            ZWrite Off
+            ZTest Always
             Cull Back
+
+            BlendOp Min
+            Blend One One
+            ColorMask R
 
             HLSLPROGRAM
             #pragma vertex Vert

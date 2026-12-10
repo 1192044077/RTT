@@ -60,7 +60,7 @@ namespace RTT.Gameplay.Units
             // 表现层在 OnEnable 订阅（早于 Start），没有这一条就得不到初始选中状态。
             _current = _heroes[0];
             EventBus.Publish(new HeroSwitchedEvent(_current.Id, _current.Id));
-            Debug.Log($"[HeroSelection] 初始选中：{_current.Id}");
+            GameLog.Verbose($"[HeroSelection] 初始选中：{_current.Id}");
         }
 
         private void Update()
@@ -159,7 +159,7 @@ namespace RTT.Gameplay.Units
             _current = hero;
 
             EventBus.Publish(new HeroSwitchedEvent(previous, _current.Id));
-            Debug.Log($"[HeroSelection] 当前选中：{_current.Id}");
+            GameLog.Verbose($"[HeroSelection] 当前选中：{_current.Id}");
         }
 
         private bool ValidateSetup()

@@ -26,7 +26,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _DebugMode: 0
-    - _DepthBias: 0.03
+    - _DepthBias: 0.1
     - _FresnelBoost: 1
     - _FresnelPower: 2.4
     - _PulseAmount: 0.1

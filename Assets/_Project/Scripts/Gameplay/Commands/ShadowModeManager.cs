@@ -163,7 +163,7 @@ namespace RTT.Gameplay.Commands
             if (!_queue.Clear(hero)) return;
 
             EventBus.Publish(new ShadowCommandClearedEvent(hero, false));
-            Debug.Log($"[ShadowMode] 已取消 {hero} 的待命指令。");
+            GameLog.Verbose($"[ShadowMode] 已取消 {hero} 的待命指令。");
         }
 
         /// <summary>
@@ -199,7 +199,7 @@ namespace RTT.Gameplay.Commands
 
             EventBus.Publish(new ShadowModeToggledEvent(active, Time.timeScale));
 
-            Debug.Log(active
+            GameLog.Verbose(active
                 ? $"[ShadowMode] 开启（timeScale {Time.timeScale:F2}）：指令将进入待命槽，Enter 同步执行。"
                 : "[ShadowMode] 关闭。");
         }
@@ -232,7 +232,7 @@ namespace RTT.Gameplay.Commands
 
             EventBus.Publish(new ShadowCommandQueuedEvent(hero, skill, targetPosition, targetGuardId, replaced));
 
-            Debug.Log(replaced
+            GameLog.Verbose(replaced
                 ? $"[ShadowMode] {hero} 的待命指令已被 {skill} 覆盖（每名英雄只保留 1 条）。"
                 : $"[ShadowMode] {hero} 待命：{skill} → {targetPosition}。");
 
@@ -247,7 +247,7 @@ namespace RTT.Gameplay.Commands
         {
             if (!_queue.HasAny)
             {
-                Debug.Log("[ShadowMode] 没有任何待命指令，Enter 无效。");
+                GameLog.Verbose("[ShadowMode] 没有任何待命指令，Enter 无效。");
                 return;
             }
 
@@ -261,7 +261,7 @@ namespace RTT.Gameplay.Commands
             // SetActive(false) 负责恢复时间缩放、广播开关事件并兜底清空。
             SetActive(false);
 
-            Debug.Log($"[ShadowMode] 同步执行完成（{issued} 条指令已下发）。");
+            GameLog.Verbose($"[ShadowMode] 同步执行完成（{issued} 条指令已下发）。");
         }
 
         private void ClearAllQueued()

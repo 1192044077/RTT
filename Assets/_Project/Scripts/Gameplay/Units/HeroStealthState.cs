@@ -134,7 +134,7 @@ namespace RTT.Gameplay.Units
             EventBus.Publish(new HeroStealthChangedEvent(_hero.Id, inBush, hidden));
 
             // 状态切换频率极低（进出草丛 / 按 C），不属于日志刷屏。
-            Debug.Log($"[Stealth] {_hero.Id}  IsInBush={inBush}  IsHidden={hidden}  （姿态 {_motor.Stance}）");
+            GameLog.Verbose($"[Stealth] {_hero.Id}  IsInBush={inBush}  IsHidden={hidden}  （姿态 {_motor.Stance}）");
         }
     }
 }

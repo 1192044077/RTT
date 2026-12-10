@@ -49,7 +49,7 @@ namespace RTT.Core
 
         /// <summary>所有可移动单位：Hero | Enemy。</summary>
         public static readonly int UnitMask;
-        /// <summary>视野遮挡查询掩码（规格只允许 Obstacle 挡视线）。</summary>
+        /// <summary>硬遮挡掩码：只有 Obstacle（墙 / 木箱）。飞刀视线、准星预览、暗杀校验、守卫视野都用它。</summary>
         public static readonly int OccluderMask;
         /// <summary>右键点击地面时的检测掩码。</summary>
         public static readonly int GroundClickMask;

@@ -14,7 +14,7 @@ const string GroundName/ObstacleName/BushName/HeroName/EnemyName/CorpseName
 static readonly int Ground(3) / Obstacle(6) / Bush(7) / Hero(8) / Enemy(9) / Corpse(10)
 static readonly int GroundMask / ObstacleMask / BushMask / HeroMask / EnemyMask / CorpseMask
 static readonly int UnitMask        // Hero | Enemy | Corpse
-static readonly int OccluderMask    // 仅 Obstacle
+static readonly int OccluderMask    // 仅 Obstacle：守卫视野 / 飞刀视线 / 准星预览 / 暗杀校验（草丛不挡视线）
 static readonly int GroundClickMask // 地面点选
 static readonly int MissingLayerCount;  static bool IsComplete
 ```
@@ -215,6 +215,11 @@ CorpseInteractable : IsCorpse | Position | IsHidden | IsInvestigated | Transform
 `HeroSelectionFeedback` / `HeroBodyFeedback` / `MoveMarkerFeedback` / `VisionConeRenderer` /
 `GuardStatusPresenter` / `SoundPulseFeedback` — 均无对外 API，新功能只需**发事件**即可。
 
+> **红线**：角色本体材质**任何时候都不能切到 Transparent 队列**。`HeroBodyFeedback` 在接上模型动画后
+> 已停用「隐身淡出」（改由 X-Ray 剪影表现）；白盒时代的 `SetTransparent(true)` 会把
+> `material.renderQueue` 设成 3000，而剪影绘制是按 `RenderQueueRange` 过滤角色的，
+> 一旦离开 Opaque 队列剪影就整个消失（症状：蹲进草丛只看得到武器，看不到自己剪影）。
+
 Phase 3 新增（挂载方式见各类注释；全部零美术资源，图元/贴图运行时生成）：
 ```
 SkillAimPreviewRenderer  （每英雄一个）订阅 SkillTargetingChangedEvent；瞄准中每帧读
@@ -342,7 +347,7 @@ ShadowGhostView      : 传入 SkinnedMeshRenderer 时用 BakeMesh 烘当前姿�
 
 XRay（Phase 4 Task 4）
 XRaySilhouetteFeature（ScriptableRendererFeature，装在 URP-Renderer.asset 的子资产）
-  Settings: passEvent(默认 AfterRenderingTransparents) / occluderLayerMask(1<<6) /
+  Settings: passEvent(默认 AfterRenderingTransparents) / occluderLayerMask(1<<6 | 1<<7 = Obstacle+Bush，草丛出剪影；遮挡图用 BlendOp Min 逐像素取最近遮挡物) /
             heroLayerMask(1<<11) / guardLayerMask(1<<12) /
             occluderDepthMaterial / heroSilhouetteMaterial / guardSilhouetteMaterial
   // 自带一张 R32_SFloat 的 RTHandle：只把 Obstacle 层刷成"视空间距离(米)"，清屏值 100000

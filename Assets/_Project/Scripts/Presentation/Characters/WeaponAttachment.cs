@@ -71,6 +71,7 @@ namespace RTT.Presentation
         private Vector3 _originalLocalPosition;
         private Quaternion _originalLocalRotation;
         private Vector3 _originalLocalScale;
+        private int _originalLayer = -1;
 
         /// <summary>挂接是否成功（武器与骨骼都解析到了）。</summary>
         public bool IsAttached { get; private set; }
@@ -112,6 +113,11 @@ namespace RTT.Presentation
             _weapon.localRotation = Quaternion.Euler(_localEulerAngles);
             _weapon.localScale = _originalLocalScale * _localScale;
 
+            // 跟模型同层：武器原本挂在角色根下（Hero 层），模型却在 XRayHero / XRayGuard 层。
+            // 不跟着改层的话，人躲墙后 / 草丛里出剪影时，武器会「正常渲染」穿出来。
+            if (_originalLayer < 0) _originalLayer = _weapon.gameObject.layer;
+            SetLayerRecursively(_weapon, bone.gameObject.layer);
+
             if (_disableColliders) DisableColliders(_weapon);
 
             AttachedBone = bone;
@@ -127,6 +133,12 @@ namespace RTT.Presentation
             _weapon.localPosition = _originalLocalPosition;
             _weapon.localRotation = _originalLocalRotation;
             _weapon.localScale = _originalLocalScale;
+
+            if (_originalLayer >= 0)
+            {
+                SetLayerRecursively(_weapon, _originalLayer);
+                _originalLayer = -1;
+            }
 
             AttachedBone = null;
             IsAttached = false;
@@ -243,6 +255,17 @@ namespace RTT.Presentation
             for (int i = 0; i < colliders.Length; i++)
             {
                 colliders[i].enabled = false;
+            }
+        }
+
+        /// <summary>整棵子树改层（武器低模常有多个子网格）。</summary>
+        private static void SetLayerRecursively(Transform root, int layer)
+        {
+            if (root.gameObject.layer != layer) root.gameObject.layer = layer;
+
+            for (int i = 0; i < root.childCount; i++)
+            {
+                SetLayerRecursively(root.GetChild(i), layer);
             }
         }
     }

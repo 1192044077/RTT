@@ -17,7 +17,7 @@ Shader "RTT/XRaySilhouette"
         _RimStrength ("边缘强度", Range(0.0, 3.0)) = 1.5
         _PulseSpeed ("呼吸速度", Range(0.0, 8.0)) = 2.2
         _PulseAmount ("呼吸幅度", Range(0.0, 0.6)) = 0.10
-        _DepthBias ("遮挡深度偏移(米)", Range(0.0, 0.5)) = 0.05
+        _DepthBias ("遮挡深度偏移(米)", Range(0.0, 0.5)) = 0.1
         [Enum(Normal,0,DrawCheck,1,OccluderDepth,2,OcclusionTest,3)]
         _DebugMode ("调试模式", Float) = 0
     }

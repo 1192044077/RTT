@@ -164,7 +164,7 @@ namespace RTT.Gameplay.Units
             if (_carryState != null && _carryState.IsCarrying && !config.UsableWhileCarrying)
             {
                 PublishFailed(skill, CommandFailReason.HeroUnavailable);
-                Debug.Log($"[SkillTargeting] {_hero.Id} 正在搬运尸体，无法使用 {skill}。");
+                GameLog.Verbose($"[SkillTargeting] {_hero.Id} 正在搬运尸体，无法使用 {skill}。");
                 return;
             }
 
@@ -173,7 +173,7 @@ namespace RTT.Gameplay.Units
             if (!isDropMode && !_cooldowns.IsReady(skill))
             {
                 PublishFailed(skill, CommandFailReason.OnCooldown);
-                Debug.Log($"[SkillTargeting] {_hero.Id} 的 {skill} 仍在冷却（剩余 {_cooldowns.GetRemaining(skill):F1}s），无法进入瞄准。");
+                GameLog.Verbose($"[SkillTargeting] {_hero.Id} 的 {skill} 仍在冷却（剩余 {_cooldowns.GetRemaining(skill):F1}s），无法进入瞄准。");
                 return;
             }
 
@@ -207,7 +207,7 @@ namespace RTT.Gameplay.Units
 
             UpdateHoverTarget();
             EventBus.Publish(new SkillTargetingChangedEvent(_hero.Id, skill, true));
-            Debug.Log($"[SkillTargeting] {_hero.Id} 进入 {skill} 瞄准态（左键确认 / 右键或 Esc 取消）。");
+            GameLog.Verbose($"[SkillTargeting] {_hero.Id} 进入 {skill} 瞄准态（左键确认 / 右键或 Esc 取消）。");
         }
 
         private void HandleCancelOrConfirm()
@@ -239,7 +239,7 @@ namespace RTT.Gameplay.Units
             if (_executor.CurrentCommand != null && _executor.CurrentCommand.Skill == skill)
             {
                 PublishFailed(skill, CommandFailReason.OnCooldown);
-                Debug.Log($"[SkillTargeting] {_hero.Id} 的 {skill} 正在执行中，忽略重复下达。");
+                GameLog.Verbose($"[SkillTargeting] {_hero.Id} 的 {skill} 正在执行中，忽略重复下达。");
                 return;
             }
 
@@ -248,7 +248,7 @@ namespace RTT.Gameplay.Units
                     out ICommand command, out CommandFailReason reason))
             {
                 PublishFailed(skill, reason);
-                Debug.Log($"[SkillTargeting] {_hero.Id} 无法执行 {skill}：{reason}。");
+                GameLog.Verbose($"[SkillTargeting] {_hero.Id} 无法执行 {skill}：{reason}。");
                 return;
             }
 
@@ -257,14 +257,14 @@ namespace RTT.Gameplay.Units
             if (!ShadowModeManager.Submit(_hero.Id, skill, context.TargetGuardId, command, _executor))
             {
                 PublishFailed(skill, CommandFailReason.PathNotFound);
-                Debug.Log($"[SkillTargeting] {_hero.Id} 的 {skill} 指令未能下达（执行器校验失败）。");
+                GameLog.Verbose($"[SkillTargeting] {_hero.Id} 的 {skill} 指令未能下达（执行器校验失败）。");
                 return;
             }
 
             StopTargeting(true, "确认目标");
             TargetConfirmed?.Invoke(context);
 
-            Debug.Log($"[SkillTargeting] {_hero.Id} 确认 {skill} → {context.Kind}（{context.Position}）");
+            GameLog.Verbose($"[SkillTargeting] {_hero.Id} 确认 {skill} → {context.Kind}（{context.Position}）");
         }
 
         private void UpdateHoverTarget()
@@ -306,9 +306,9 @@ namespace RTT.Gameplay.Units
 
             // 表现层（射程圈 / 落点预览）靠这条事件关闭，日志用于核对退出时机与原因。
             if (string.IsNullOrEmpty(reason))
-                Debug.Log($"[SkillTargeting] {_hero.Id} 退出 {skill} 瞄准态。");
+                GameLog.Verbose($"[SkillTargeting] {_hero.Id} 退出 {skill} 瞄准态。");
             else
-                Debug.Log($"[SkillTargeting] {_hero.Id} 退出 {skill} 瞄准态（{reason}）。");
+                GameLog.Verbose($"[SkillTargeting] {_hero.Id} 退出 {skill} 瞄准态（{reason}）。");
         }
 
         private void OnHeroSwitched(HeroSwitchedEvent evt)

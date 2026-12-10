@@ -105,7 +105,7 @@ namespace RTT.AI.StateMachine
             // 这样 AI 不必认识生命值实现，将来加陷阱 / 环境伤害也复用同一条链路。
             EventBus.Publish(new GuardFiredEvent(owner.GuardId, victim, position));
 
-            Debug.Log(
+            GameLog.Verbose(
                 $"[Alert] 守卫 #{owner.GuardId} 开火命中：英雄 {victim}（{position}），" +
                 $"瞄准前摇 {config.AimWindupSeconds:F2}s 已走完。");
         }

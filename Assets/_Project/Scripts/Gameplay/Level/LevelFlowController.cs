@@ -103,7 +103,7 @@ namespace RTT.Gameplay.Level
 
             // 初始阶段广播：表现层在 OnEnable 订阅、早于本组件 Start，没有这条就得不到初始目标文案。
             EventBus.Publish(new ObjectiveUpdatedEvent(_stage, TargetGuardId, _killCount));
-            Debug.Log($"[Level] 阶段 1 开始：消灭红衣目标（守卫 #{TargetGuardId}）。");
+            GameLog.Verbose($"[Level] 阶段 1 开始：消灭红衣目标（守卫 #{TargetGuardId}）。");
         }
 
         private void Update()
@@ -153,7 +153,7 @@ namespace RTT.Gameplay.Level
             if (_extractionZone != null) _extractionZone.SetArmed(true);
 
             EventBus.Publish(new ObjectiveUpdatedEvent(_stage, TargetGuardId, _killCount));
-            Debug.Log("[Level] 阶段 2 开始：红衣目标已清除，撤离区开启，双人前往撤离点。");
+            GameLog.Verbose("[Level] 阶段 2 开始：红衣目标已清除，撤离区开启，双人前往撤离点。");
         }
 
         private void EndLevel(LevelResultType result, bool hasFallenHero, HeroId fallenHero)
@@ -173,7 +173,7 @@ namespace RTT.Gameplay.Level
             Time.timeScale = 0f;
 
             string fallenText = hasFallenHero ? $"，阵亡英雄 {fallenHero}" : string.Empty;
-            Debug.Log(
+            GameLog.Verbose(
                 $"[Level] 结算：{result} | 耗时 {elapsed:F1}s | 击杀 {_killCount} | " +
                 $"全程零警戒 {(_wasZeroAlert ? "是" : "否")}{fallenText}");
         }

@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4850564918030e1486127f4df5c0340a, type: 3}
+  m_Name: Courtyard_GuardPerception
+  m_EditorClassIdentifier: 
+  _fieldAngle: 65
+  _solidRange: 6.5
+  _dashedRange: 12.5
+  _raySampleCount: 32
+  _awarenessGainPerSecond: 50
+  _awarenessDecayPerSecond: 25
+  _awarenessFarGainMultiplier: 0.4
+  _bushPointBlankRange: 1.6
+  _hearingPathLengthMultiplier: 1.3
+  _aimWindupSeconds: 0.65
+  _alertStandDownAwareness: 25
+  _investigateLookSeconds: 3.5
+  _investigateLookSweepDegrees: 60
+  _corpseAwareness: 40

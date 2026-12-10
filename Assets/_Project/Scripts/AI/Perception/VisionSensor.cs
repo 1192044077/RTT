@@ -210,6 +210,7 @@ namespace RTT.AI.Perception
                 }
 
                 float rayDistance = offset.magnitude;
+                // 只有墙（Obstacle）挡尸体视线；草丛不挡（草丛只做视觉遮挡，见 XRaySilhouetteFeature）。
                 if (rayDistance > MinDirectionSqrMagnitude
                     && Physics.Raycast(
                         eye,
@@ -278,6 +279,8 @@ namespace RTT.AI.Perception
             if (flatDistance > _config.SolidRange && target.IsCrouching) return false;
 
             // 遮挡：只打 Obstacle 层，命中即被挡住。目标自身在 Hero 层，不会被这条射线打中。
+            // 草丛（Bush）刻意不参与：草丛只是视觉遮挡（X-Ray 剪影 + 挡住镜头），
+            // 不切断守卫视线——否则蹲进不透明草丛就等于隐身，潜行难度会被直接抹平。
             float rayDistance = offset.magnitude;
             if (rayDistance <= MinDirectionSqrMagnitude) return true;
 
@@ -316,7 +319,7 @@ namespace RTT.AI.Perception
             {
                 _wasVisible = visible;
                 string verdict = visible ? $"发现目标（{distance:F1}m）" : "丢失目标";
-                Debug.Log($"[VisionSensor #{_guardId}] {verdict}，警戒 {previous:F1} → {_awareness:F1}");
+                GameLog.Verbose($"[VisionSensor #{_guardId}] {verdict}，警戒 {previous:F1} → {_awareness:F1}");
             }
 
             if (!ShouldPublish(previous, _awareness)) return;
@@ -336,7 +339,7 @@ namespace RTT.AI.Perception
                 ? "无目标"
                 : $"{nearestAnyDistance:F1}m";
 
-            Debug.Log(
+            GameLog.Verbose(
                 $"[VisionSensor #{_guardId}] 目标数={StealthTargetRegistry.Count}  最近目标={nearestText}  " +
                 $"可见={visible}  警戒={_awareness:F1}/{GuardAwareness.Max:F0}");
         }

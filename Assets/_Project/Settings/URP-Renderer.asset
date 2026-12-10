@@ -17,7 +17,7 @@ MonoBehaviour:
     passEvent: 500
     occluderLayerMask:
       serializedVersion: 2
-      m_Bits: 64
+      m_Bits: 192
     heroLayerMask:
       serializedVersion: 2
       m_Bits: 2048
