@@ -18,7 +18,7 @@ Shader "RTT/XRaySilhouette"
         _PulseSpeed ("呼吸速度", Range(0.0, 8.0)) = 2.2
         _PulseAmount ("呼吸幅度", Range(0.0, 0.6)) = 0.10
         _DepthBias ("遮挡深度偏移(米)", Range(0.0, 0.5)) = 0.05
-        [Enum(正常,0,只看绘制链路,1,看遮挡深度图,2,看遮挡判定,3)]
+        [Enum(Normal,0,DrawCheck,1,OccluderDepth,2,OcclusionTest,3)]
         _DebugMode ("调试模式", Float) = 0
     }
 
@@ -95,7 +95,7 @@ Shader "RTT/XRaySilhouette"
             {
                 // 只画"比最近的墙更远"的像素；空地上 occluderDepth = 100000，必然被剔除。
                 // 用 unity 的屏幕 UV 约定：ortho 相机下投影除法会出错，改用 ComputeScreenPos 的标准换算。
-                float2 uv = input.screenPos.xy * rcp(input.screenPos.w + 1e-5);
+                float2 uv = input.screenPos.xy / max(input.screenPos.w, 1e-5);
                 float occluderDepth = SAMPLE_TEXTURE2D(_XRayOccluderDepthTex, sampler_XRayOccluderDepthTex, uv).r;
 
                 // —— 调试模式（排查时用，正式跑请设回 0）——

@@ -75,7 +75,7 @@ namespace RTT.Presentation
 
         private sealed class XRaySilhouettePass : ScriptableRenderPass
         {
-            private const float NoOccluderDepth = 100000f;
+            private const float NoOccluderDepth = 10000f;
 
             private static readonly int OccluderDepthId = Shader.PropertyToID("_XRayOccluderDepthTex");
 
@@ -88,6 +88,7 @@ namespace RTT.Presentation
             };
 
             private readonly Settings _settings;
+            private RTHandle _occluderColorHandle;
             private RTHandle _occluderDepthHandle;
 
             internal XRaySilhouettePass(Settings settings)
@@ -98,32 +99,65 @@ namespace RTT.Presentation
 
             public override void OnCameraSetup(CommandBuffer cmd, ref RenderingData renderingData)
             {
-                RenderTextureDescriptor descriptor = renderingData.cameraData.cameraTargetDescriptor;
-                descriptor.graphicsFormat = GraphicsFormat.R32_SFloat;
-                descriptor.depthStencilFormat = GraphicsFormat.D24_UNorm_S8_UInt;
-                descriptor.depthBufferBits = 24;
-                descriptor.msaaSamples = 1;
-                descriptor.useMipMap = false;
-                descriptor.autoGenerateMips = false;
+                // 注意：URP 14 的 RTHandleSystem.Alloc 在 depthBufferBits != None 时会忽略 colorFormat，
+                // 强制建出 RenderTextureFormat.Depth（没有颜色缓冲）。因此颜色 RT 与深度缓冲必须拆成两个 RTHandle。
+                RenderTextureDescriptor colorDescriptor = renderingData.cameraData.cameraTargetDescriptor;
+                colorDescriptor.graphicsFormat = SystemInfo.IsFormatSupported(GraphicsFormat.R32_SFloat, FormatUsage.Render)
+                    ? GraphicsFormat.R32_SFloat
+                    : GraphicsFormat.R16_SFloat;
+                colorDescriptor.depthStencilFormat = GraphicsFormat.None;
+                colorDescriptor.depthBufferBits = 0;
+                colorDescriptor.msaaSamples = 1;
+                colorDescriptor.bindMS = false;
+                colorDescriptor.useDynamicScale = false;
+                colorDescriptor.useMipMap = false;
+                colorDescriptor.autoGenerateMips = false;
 
                 RenderingUtils.ReAllocateIfNeeded(
-                    ref _occluderDepthHandle,
-                    descriptor,
+                    ref _occluderColorHandle,
+                    colorDescriptor,
                     FilterMode.Point,
                     TextureWrapMode.Clamp,
                     name: "_XRayOccluderDepthTex");
+
+                RenderTextureDescriptor depthDescriptor = renderingData.cameraData.cameraTargetDescriptor;
+                depthDescriptor.graphicsFormat = GraphicsFormat.None;
+                depthDescriptor.depthStencilFormat = GraphicsFormat.D24_UNorm_S8_UInt;
+                depthDescriptor.depthBufferBits = 24;
+                depthDescriptor.msaaSamples = 1;
+                depthDescriptor.bindMS = false;
+                depthDescriptor.useDynamicScale = false;
+                depthDescriptor.useMipMap = false;
+                depthDescriptor.autoGenerateMips = false;
+
+                RenderingUtils.ReAllocateIfNeeded(
+                    ref _occluderDepthHandle,
+                    depthDescriptor,
+                    FilterMode.Point,
+                    TextureWrapMode.Clamp,
+                    name: "_XRayOccluderDepthBuffer");
             }
 
             public override void Execute(ScriptableRenderContext context, ref RenderingData renderingData)
             {
-                if (_occluderDepthHandle == null) return;
+                if (_occluderColorHandle == null || _occluderDepthHandle == null) return;
 
                 CommandBuffer cmd = CommandBufferPool.Get("RTT.XRaySilhouette");
 
                 using (new ProfilingScope(cmd, profilingSampler))
                 {
-                    // ① 清空自建 RT，把所有遮挡物刷成"到相机的线性距离"
-                    CoreUtils.SetRenderTarget(cmd, _occluderDepthHandle, ClearFlag.All, new Color(NoOccluderDepth, 0f, 0f, 0f));
+                    ref CameraData cameraData = ref renderingData.cameraData;
+                    Matrix4x4 viewMatrix = cameraData.GetViewMatrix();
+                    Matrix4x4 rtProjection = GL.GetGPUProjectionMatrix(cameraData.GetProjectionMatrix(), true);
+
+                    // ① 清空自建颜色+深度 RT，把所有遮挡物刷成"到相机的线性距离"（强制按离屏纹理投影矩阵渲染）
+                    CoreUtils.SetRenderTarget(
+                        cmd,
+                        _occluderColorHandle,
+                        _occluderDepthHandle,
+                        ClearFlag.All,
+                        new Color(NoOccluderDepth, 0f, 0f, 0f));
+                    RenderingUtils.SetViewAndProjectionMatrices(cmd, viewMatrix, rtProjection, false);
                     context.ExecuteCommandBuffer(cmd);
                     cmd.Clear();
 
@@ -132,10 +166,11 @@ namespace RTT.Presentation
                         DrawLayer(context, ref renderingData, _settings.occluderLayerMask, _settings.occluderDepthMaterial);
                     }
 
-                    // ② 切回主相机颜色 + 深度目标（不清屏），并把遮挡深度图挂成全局贴图
-                    cmd.SetGlobalTexture(OccluderDepthId, _occluderDepthHandle);
-                    ScriptableRenderer renderer = renderingData.cameraData.renderer;
+                    // ② 切回主相机颜色 + 深度目标（不清屏），恢复相机投影矩阵并把遮挡线性深度图挂成全局贴图
+                    cmd.SetGlobalTexture(OccluderDepthId, _occluderColorHandle);
+                    ScriptableRenderer renderer = cameraData.renderer;
                     CoreUtils.SetRenderTarget(cmd, renderer.cameraColorTargetHandle, renderer.cameraDepthTargetHandle);
+                    RenderingUtils.SetViewAndProjectionMatrices(cmd, viewMatrix, cameraData.GetGPUProjectionMatrix(), false);
                     context.ExecuteCommandBuffer(cmd);
                     cmd.Clear();
 
@@ -177,6 +212,8 @@ namespace RTT.Presentation
 
             internal void Release()
             {
+                _occluderColorHandle?.Release();
+                _occluderColorHandle = null;
                 _occluderDepthHandle?.Release();
                 _occluderDepthHandle = null;
             }
