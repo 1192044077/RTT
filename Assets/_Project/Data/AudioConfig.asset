@@ -1,0 +1,147 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31107e7762b13db40ad4d264b69f955a, type: 3}
+  m_Name: AudioConfig
+  m_EditorClassIdentifier: 
+  _masterVolume: 0.85
+  _entries:
+  - Cue: 0
+    Clips:
+    - {fileID: 8300000, guid: cfe4f6e3c400c0740a8203a93f498b03, type: 3}
+    Volume: 0.8
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 1
+  - Cue: 1
+    Clips:
+    - {fileID: 8300000, guid: 9d12969817a1596499e611b77a999098, type: 3}
+    Volume: 0.75
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 1
+  - Cue: 2
+    Clips:
+    - {fileID: 8300000, guid: 7d6ea1df6dd878345b5dea8fe2272c53, type: 3}
+    Volume: 0.35
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 1
+  - Cue: 3
+    Clips:
+    - {fileID: 8300000, guid: 81f17ccec18407b4aa697108aa3019ca, type: 3}
+    Volume: 0.7
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 1
+  - Cue: 4
+    Clips:
+    - {fileID: 8300000, guid: 484641eea0573984ab8618bcfe4d56ca, type: 3}
+    Volume: 0.55
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 1
+  - Cue: 5
+    Clips:
+    - {fileID: 8300000, guid: 8f1b7722788b9e24f93c4290b41b0100, type: 3}
+    Volume: 0.7
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 1
+  - Cue: 6
+    Clips:
+    - {fileID: 8300000, guid: 9426d62982a428c4980ca4ba6ef233a6, type: 3}
+    Volume: 0.55
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0
+  - Cue: 7
+    Clips:
+    - {fileID: 8300000, guid: 067eb54d9bd7b004f84a45672adb4c6c, type: 3}
+    Volume: 0.8
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0
+  - Cue: 8
+    Clips:
+    - {fileID: 8300000, guid: 1bfce12085e33cd44b9eba78fe49179b, type: 3}
+    Volume: 0.4
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0
+  - Cue: 9
+    Clips:
+    - {fileID: 8300000, guid: 5ee68560395cc5f408f151c6cef6733d, type: 3}
+    Volume: 0.85
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 1
+  - Cue: 10
+    Clips:
+    - {fileID: 8300000, guid: 0fab6a2df7a45c7409b5ccb0b93bfb8d, type: 3}
+    Volume: 0.7
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0
+  - Cue: 11
+    Clips:
+    - {fileID: 8300000, guid: 0016d11e266b2da45ad92e063bdea608, type: 3}
+    Volume: 0.7
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0
+  - Cue: 12
+    Clips:
+    - {fileID: 8300000, guid: 17057b1fafb027e48924e07c9f44e60f, type: 3}
+    Volume: 0.8
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 1
+  _throttles:
+  - Cue: 0
+    MinInterval: 0.06
+    MaxConcurrent: 3
+  - Cue: 1
+    MinInterval: 0.06
+    MaxConcurrent: 3
+  - Cue: 2
+    MinInterval: 0.06
+    MaxConcurrent: 3
+  - Cue: 3
+    MinInterval: 0.06
+    MaxConcurrent: 3
+  - Cue: 4
+    MinInterval: 0.25
+    MaxConcurrent: 3
+  - Cue: 5
+    MinInterval: 0.8
+    MaxConcurrent: 3
+  - Cue: 6
+    MinInterval: 0.1
+    MaxConcurrent: 1
+  - Cue: 7
+    MinInterval: 0.1
+    MaxConcurrent: 1
+  - Cue: 8
+    MinInterval: 0.05
+    MaxConcurrent: 1
+  - Cue: 9
+    MinInterval: 0.1
+    MaxConcurrent: 3
+  - Cue: 10
+    MinInterval: 0.5
+    MaxConcurrent: 1
+  - Cue: 11
+    MinInterval: 0.5
+    MaxConcurrent: 1
+  - Cue: 12
+    MinInterval: 0.35
+    MaxConcurrent: 3

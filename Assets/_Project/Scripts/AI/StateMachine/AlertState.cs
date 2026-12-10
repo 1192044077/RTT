@@ -101,11 +101,12 @@ namespace RTT.AI.StateMachine
             Vector3 position = _target.FocusPosition;
             HeroId victim = _target.Id;
 
-            EventBus.Publish(new HeroKilledEvent(victim, position, owner.GuardId));
+            // AI 只广播「开火命中」；扣血与死亡判定在 Gameplay 的 HeroHealth（英雄 2 点生命值）。
+            // 这样 AI 不必认识生命值实现，将来加陷阱 / 环境伤害也复用同一条链路。
+            EventBus.Publish(new GuardFiredEvent(owner.GuardId, victim, position));
 
-            // 临时日志：Phase 2 还没有 UI / 死亡流程，这是验证"前摇结束确实开火"的唯一可见反馈。
             Debug.Log(
-                $"[Alert] 守卫 #{owner.GuardId} 开火：英雄 {victim} 被击杀（{position}），" +
+                $"[Alert] 守卫 #{owner.GuardId} 开火命中：英雄 {victim}（{position}），" +
                 $"瞄准前摇 {config.AimWindupSeconds:F2}s 已走完。");
         }
     }

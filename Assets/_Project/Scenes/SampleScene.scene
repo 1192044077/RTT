@@ -588,14 +588,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1d4ffc28bef46254292784dbe8e62e10, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _checkInterval: 0.05
-  _occluderMask:
-    m_Bits: 0
-  _baseLayer: -1
-  _requireHeadOccluded: 1
-  _camera: {fileID: 0}
-  _elapsed: 0
-  _built: 0
 --- !u!1 &450539989
 GameObject:
   m_ObjectHideFlags: 0
@@ -718,6 +710,7 @@ GameObject:
   - component: {fileID: 533269153}
   - component: {fileID: 533269154}
   - component: {fileID: 533269155}
+  - component: {fileID: 533269156}
   m_Layer: 8
   m_HasEditorInfo: 1
   m_Name: Hero_Crow
@@ -1026,14 +1019,95 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1d4ffc28bef46254292784dbe8e62e10, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _checkInterval: 0.05
-  _occluderMask:
-    m_Bits: 0
-  _baseLayer: -1
-  _requireHeadOccluded: 1
-  _camera: {fileID: 0}
-  _elapsed: 0
-  _built: 0
+--- !u!114 &533269156
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 533269138}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 90820475d5f214e499c215aa48c94800, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _hero: {fileID: 0}
+--- !u!1 &572380994
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 7
+  m_Component:
+  - component: {fileID: 572380995}
+  - component: {fileID: 572380997}
+  - component: {fileID: 572380996}
+  m_Layer: 0
+  m_HasEditorInfo: 1
+  m_Name: PresentationJuice
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &572380995
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 572380994}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -1.4575595, y: 6.9937024, z: -11.934139}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &572380996
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 572380994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8df04a609158f744a078a19c4df9f6e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _settings:
+    PunchDistance: 0.35
+    PunchInDuration: 0.06
+    PunchOutDuration: 0.2
+    FovKick: 1.2
+    KillShakeAngle: 2.2
+    KillShakeDistance: 0.06
+    KillShakeDuration: 0.28
+    AlertShakeAngle: 0.5
+    AlertShakeDuration: 0.18
+    HurtShakeAngle: 1.6
+    HurtShakeDuration: 0.22
+    DeathShakeAngle: 3.2
+    DeathShakeDuration: 0.45
+    NoiseFrequency: 22
+  _cameraOverride: {fileID: 0}
+--- !u!114 &572380997
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 572380994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 705e3da4b8e0a4f40a555807f10b69a3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _config: {fileID: 11400000, guid: 909fcc5fe24051146a1b89b794137ede, type: 2}
+  _voiceCapacity: 16
 --- !u!4 &578829558 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 85857a5af1e196348938e7ea798d6364, type: 3}
@@ -1847,6 +1921,7 @@ GameObject:
   - component: {fileID: 963194228}
   - component: {fileID: 963194227}
   - component: {fileID: 963194226}
+  - component: {fileID: 963194229}
   m_Layer: 0
   m_HasEditorInfo: 1
   m_Name: Main Camera
@@ -1931,6 +2006,58 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1974896064}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &963194229
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 963194225}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 0
+  m_Antialiasing: 0
+  m_FXAAQualityMode: 0
+  m_FXAAContrastThreshold: 0.125
+  m_FXAAMinContrastThreshold: 0.012
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  allowDeepLearningSuperSampling: 0
+  deepLearningSuperSamplingUseCustomQualitySettings: 0
+  deepLearningSuperSamplingQuality: 0
+  deepLearningSuperSamplingUseCustomAttributes: 0
+  deepLearningSuperSamplingUseOptimalSettings: 1
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_Version: 2
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
 --- !u!1 &1071901395
 GameObject:
   m_ObjectHideFlags: 0
@@ -3218,14 +3345,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1d4ffc28bef46254292784dbe8e62e10, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _checkInterval: 0.05
-  _occluderMask:
-    m_Bits: 0
-  _baseLayer: -1
-  _requireHeadOccluded: 1
-  _camera: {fileID: 0}
-  _elapsed: 0
-  _built: 0
 --- !u!1 &1547676116
 GameObject:
   m_ObjectHideFlags: 0
@@ -4394,14 +4513,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1d4ffc28bef46254292784dbe8e62e10, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _checkInterval: 0.05
-  _occluderMask:
-    m_Bits: 0
-  _baseLayer: -1
-  _requireHeadOccluded: 1
-  _camera: {fileID: 0}
-  _elapsed: 0
-  _built: 0
 --- !u!1 &1908448300
 GameObject:
   m_ObjectHideFlags: 0
@@ -4637,14 +4748,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1d4ffc28bef46254292784dbe8e62e10, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _checkInterval: 0.05
-  _occluderMask:
-    m_Bits: 0
-  _baseLayer: -1
-  _requireHeadOccluded: 1
-  _camera: {fileID: 0}
-  _elapsed: 0
-  _built: 0
 --- !u!1 &1974896063
 GameObject:
   m_ObjectHideFlags: 0
@@ -4772,6 +4875,7 @@ GameObject:
   - component: {fileID: 2068195474}
   - component: {fileID: 2068195475}
   - component: {fileID: 2068195476}
+  - component: {fileID: 2068195477}
   m_Layer: 8
   m_HasEditorInfo: 1
   m_Name: Hero_Blade
@@ -5095,14 +5199,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1d4ffc28bef46254292784dbe8e62e10, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _checkInterval: 0.05
-  _occluderMask:
-    m_Bits: 0
-  _baseLayer: -1
-  _requireHeadOccluded: 1
-  _camera: {fileID: 0}
-  _elapsed: 0
-  _built: 0
+--- !u!114 &2068195477
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2068195459}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 90820475d5f214e499c215aa48c94800, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _hero: {fileID: 0}
 --- !u!4 &2100795636 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 85857a5af1e196348938e7ea798d6364, type: 3}
@@ -5185,3 +5294,4 @@ SceneRoots:
   - {fileID: 1687984722}
   - {fileID: 1975257790}
   - {fileID: 610222220}
+  - {fileID: 572380995}

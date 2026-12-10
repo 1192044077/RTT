@@ -54,6 +54,12 @@ namespace RTT.Data
         [Tooltip("冲刺脚步的噪音传播半径，米（由听觉系统消费）。")]
         private float _sprintNoiseRadius = 6f;
 
+        [Header("生存")]
+        [SerializeField]
+        [Min(1)]
+        [Tooltip("生命值上限。Phase 4 固定为 2：挨一枪掉 1 点，第二枪阵亡。")]
+        private int _maxHealth = 2;
+
         [Header("技能")]
         [SerializeField]
         [Tooltip("该英雄拥有的主动技能配置，顺序无关；同一 SkillType 只应出现一次。刃：暗杀 / 藏尸；鸦：投石 / 飞刀。")]
@@ -72,6 +78,9 @@ namespace RTT.Data
         public float DoubleClickWindow => _doubleClickWindow;
         public float DoubleClickMaxDistance => _doubleClickMaxDistance;
         public float SprintNoiseRadius => _sprintNoiseRadius;
+
+        /// <summary>生命值上限，最小为 1。</summary>
+        public int MaxHealth => Mathf.Max(1, _maxHealth);
 
         /// <summary>该英雄拥有的技能配置，未配置时为空集合（不为 null）。</summary>
         public IReadOnlyList<SkillConfigSO> Skills => _skills ?? EmptySkills;

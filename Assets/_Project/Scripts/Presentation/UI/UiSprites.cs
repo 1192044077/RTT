@@ -18,9 +18,17 @@ namespace RTT.Presentation
         private const int RoundedSize = 64;
         private const int RoundedRadius = 16;
         private const int CircleSize = 128;
+        private const int HeartSize = 96;
+
+        // 心形隐函数 (x²+y²-1)³ - x²y³ ≤ 0 的包围盒（数值扫描得出，不是猜的）：
+        // x ∈ [-1.135, 1.135]，y ∈ [-1.0, 1.235]。取 1.30 的归一化尺度即可留出 2px 边距。
+        private const float HeartScale = 1.30f;
+        private const float HeartCenterY = 0.1175f;
+        private const int HeartSamples = 3;
 
         private static Sprite _rounded;
         private static Sprite _circle;
+        private static Sprite _heart;
 
         /// <summary>圆角矩形贴图，边框 16px，供 <c>Image.Type.Sliced</c> 拉伸。</summary>
         internal static Sprite Rounded
@@ -44,11 +52,23 @@ namespace RTT.Presentation
             }
         }
 
+        /// <summary>心形贴图，供生命值圆点使用（满血红 / 失去暗灰靠 Image.color 染色）。</summary>
+        internal static Sprite Heart
+        {
+            get
+            {
+                if (_heart != null) return _heart;
+                _heart = CreateHeart(HeartSize);
+                return _heart;
+            }
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetOnPlay()
         {
             _rounded = null;
             _circle = null;
+            _heart = null;
         }
 
         /// <summary>按 SDF 光栅化圆角矩形：内部不透明、四角按半径切圆，边缘 1px 抗锯齿。</summary>
@@ -119,6 +139,64 @@ namespace RTT.Presentation
             sprite.name = "HudCircle";
             sprite.hideFlags = HideFlags.DontSave;
             return sprite;
+        }
+
+        /// <summary>
+        /// 心形贴图：对隐函数 (x²+y²-1)³ - x²y³ ≤ 0 做 3×3 超采样光栅化。
+        /// <para>
+        /// 用隐函数而不是拼两张圆 + 一个三角：拼出来的接缝在 16px 的小图标上会非常明显，
+        /// 而隐函数天然光滑，96px 下边缘也只需要超采样，不必单独算 SDF。
+        /// </para>
+        /// </summary>
+        private static Sprite CreateHeart(int size)
+        {
+            var texture = CreateTexture("HudHeart", size);
+
+            var pixels = new Color32[size * size];
+            float half = size * 0.5f;
+            float step = 1f / HeartSamples;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    int inside = 0;
+
+                    for (int sy = 0; sy < HeartSamples; sy++)
+                    {
+                        for (int sx = 0; sx < HeartSamples; sx++)
+                        {
+                            float px = x + (sx + 0.5f) * step;
+                            float py = y + (sy + 0.5f) * step;
+
+                            float u = (px - half) / half * HeartScale;
+                            // 心形上下不对称（顶到 1.235、底到 -1.0），画的时候整体上移半个偏差，视觉重心才正。
+                            float v = (py - half) / half * HeartScale + HeartCenterY;
+
+                            if (IsInsideHeart(u, v)) inside++;
+                        }
+                    }
+
+                    byte alpha = (byte)(inside / (float)(HeartSamples * HeartSamples) * 255f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+                }
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply();
+
+            Sprite sprite = Sprite.Create(
+                texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f),
+                100f, 0, SpriteMeshType.FullRect);
+            sprite.name = "HudHeart";
+            sprite.hideFlags = HideFlags.DontSave;
+            return sprite;
+        }
+
+        private static bool IsInsideHeart(float x, float y)
+        {
+            float a = x * x + y * y - 1f;
+            return a * a * a - x * x * y * y * y <= 0f;
         }
 
         private static Texture2D CreateTexture(string textureName, int size)

@@ -238,6 +238,7 @@ StanceChangedEvent(Hero, Previous, Current)               // StanceType
 HeroArrivedEvent(Hero, Position)
 HeroStealthChangedEvent(Hero, IsInBush, IsHidden)
 HeroKilledEvent(Hero, Position, KillerGuardId)
+HeroDamagedEvent(Hero, Position, Current, Max, AttackerGuardId)   // 受伤未死（2 点血制）
 
 CommandStartedEvent(Hero, Skill, TargetPosition)          // Skill==None → 移动指令
 CommandFinishedEvent(Hero, Status, LastPosition)
@@ -245,6 +246,7 @@ CommandFailedEvent(Hero, Skill, Reason, TargetPosition, TargetGuardId)
 
 SoundEmittedEvent(Position, Radius, Type)
 GuardAwarenessChangedEvent(GuardId, Previous, Current) + Normalized
+GuardFiredEvent(GuardId, Victim, Position)                // AI 只广播开火，扣血在 Gameplay 的 HeroHealth
 GuardStateChangedEvent(GuardId, Previous, Current)     // GuardStateType
 GuardKilledEvent(GuardId, Position, Killer)            // Killer: HeroId
 
@@ -302,7 +304,8 @@ SettlementPanel   : 模态结算弹窗（胜负标题 / 耗时 / 击杀数 / 零
                   Awake 后 Canvas.enabled = false，弹窗前不渲染也不吃点击
 ObjectiveWorldMarker : 红衣头上红色菱形 + 垂线，LateUpdate 朝相机 billboard；阶段 2 自动隐藏
 ExtractionHighlight  : 撤离区贴地绿环（半径取自 ExtractionZone 的 BoxCollider），阶段 2 亮起 + 呼吸
-内部基建：UiKit（Canvas/圆角面板/文字/按钮）、UiSprites（圆角与圆形贴图 SDF 光栅化，进程内共享）、
+HeroHealthPips    : 卡片右上两枚心形（满血红 / 失去暗灰，同一张 UiSprites.Heart 染色），订阅 HeroDamagedEvent 刷新
+内部基建：UiKit（Canvas/圆角面板/文字/按钮）、UiSprites（圆角 / 圆形 SDF + 心形隐函数 3×3 超采样，进程内共享）、
          HudTween（DOTween 封装，全部 SetUpdate(true) 不受 timeScale 影响）、HeroCardView（单卡视图，非 MonoBehaviour）
 ```
 
@@ -356,3 +359,46 @@ Editor：Tools/RTT/X-Ray/{1. 生成剪影材质（3 份），2. 一键接入}
   // 2 = 建层 → 角色模型固定到 11/12（旧 tagger 组件会被删掉）→ 在 URP-Renderer.asset 里
   //     建 XRaySilhouetteFeature 子资产并接好三份材质 / 层掩码 → 停用旧的 XRay Hero/Guard Render Objects
 ```
+
+## 9. Presentation / Audio（Phase 4 Task 5）
+
+```
+AudioCueType（Data，13 个槽位，成员带中文 InspectorName）
+  Assassinate / RangedKill / KnifeThrow / StoneImpact / GuardSuspicious / GuardAlert /
+  ShadowOn / ShadowExecute / ShadowOff / HeroKilled / Victory / Defeat / HeroHurt；AudioCueTypes.Count = 13
+  ⚠ 新槽位只能**追加到末尾**：枚举值已写进已有 AudioConfig.asset，插中间会让旧槽位错位
+AudioConfigSO（Create 菜单：RTT/音频配置）
+  MasterVolume
+  AudioCueEntry{Cue, Clips[], Volume, PitchMin, PitchMax, SpatialBlend}（SpatialBlend 1 = 世界音，0 = UI）
+  AudioCueThrottle{Cue, MinInterval, MaxConcurrent}
+  TryGetEntry(cue, out entry) / GetMinInterval(cue) / GetMaxConcurrent(cue)
+  EnsureCompleteEntries()：补空缺槽位并 SetDirty（已配置条目原样保留）；HasClips(cue)；SetClips(cue, clips)
+  [ContextMenu「补全缺失的音效条目」] 与菜单 1 都走 EnsureCompleteEntries
+Editor：Tools/RTT/音频/{1. 创建或补全音频配置 (Data/AudioConfig.asset)，
+                        2. 按文件名自动填充 clip（只填空槽），3. 覆盖式重新填充，4. 定位音频文件夹}
+  // 扫描 Assets/_Project/Audio 下全部 AudioClip，文件名归一化（去 _ - 空格、转小写）
+  // 后含关键词即归类（暗杀/assassinate、石子/stone、同步执行/execute…），多变体全收进 Clips[]
+  // 关键词表见 Assets/_Project/Audio/README.md
+AudioEventPlayer（挂任意空物体 + 拖 AudioConfigSO）
+  GuardKilledEvent            → Killer==Blade 播暗杀 / 否则播飞刀命中（用事件世界坐标）
+  CommandStartedEvent(RangedKill) → 飞刀出手（英雄锚点）
+  SoundEmittedEvent(StoneThrow)   → 石子落地；其余 SoundType 忽略（脚步该用循环声源）
+  GuardStateChangedEvent      → Suspicious 起疑 / Alert 警戒（GuardId → VisionSensor 锚点）
+  ShadowModeToggledEvent(true)    → 影子开启
+  ShadowModeToggledEvent(false)   → **同帧有 CommandStartedEvent** ? 同步执行 : 手动关闭
+                                    （同步执行没有独立事件，靠同帧下发计数区分，不改 Gameplay）
+  LevelEndedEvent → 胜利 / 失败；HeroKilledEvent → 阵亡；HeroDamagedEvent → 受伤
+  锚点：Awake 一次性 FindObjectsOfType<HeroUnit> / <VisionSensor>，Update 内零查找
+  音量：entry.Volume × MasterVolume 逐条相乘，**不改 AudioListener.volume**（避免污染其它系统）
+AudioSourcePool（构造即建 capacity 个子物体 + AudioSource，运行期零 new / 零 Destroy）
+  TryPlay(cue, clip, volume, pitch, position, spatialBlend)；无空闲声源时抢占「最早结束」的那个
+  CountActive(cue) 供并发上限判定；记账一律 Time.unscaledTime（影子模式 timeScale 0.35 下不会误判为"一直在响"）
+CameraJuice（挂 CameraRig / Main Camera / 任意空物体都行：逐级兜底 本物体 → 子级 → Camera.main → FindObjectOfType，也可直接指定 _cameraOverride）
+  击杀  → 沿本地 -Z 推近 0.35m（0.06s 进 / 0.2s 出）+ FOV -1.2° + 2.2° roll 微震（0.28s 衰减）
+  阵亡  → 1.4 倍距离 + 3.2° 抖动；警戒 → 只轻抖 0.5° 不推近；结算 → 极轻
+  受伤 → HurtShakeAngle 1.6° 轻抖（不推近，推近只留给击杀）
+  位置写 localPosition 用「叠加」：Rig 每帧 Update 重写基础值，LateUpdate 加偏移不会跨帧累积
+  旋转写 localRotation = _restRotation * shakeRot；FOV 用 _baseFieldOfView - kick × 驱动量
+  所有补间 .SetUpdate(true)：结算 timeScale=0 / 影子模式 0.35 下依然走真实时间
+```
+

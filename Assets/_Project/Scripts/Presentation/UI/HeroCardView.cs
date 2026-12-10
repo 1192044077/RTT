@@ -46,6 +46,7 @@ namespace RTT.Presentation
         private readonly Image[] _slotMasks = new Image[2];
         private readonly Text[] _slotTimers = new Text[2];
         private readonly SkillType[] _skills = new SkillType[2];
+        private readonly HeroHealthPips _healthPips;
 
         // -2 是"从未写过"的哨兵值，保证第一帧必定刷一次文本（0 会被误判成"已经写过 0 秒"）。
         private readonly int[] _shownSeconds = { -2, -2 };
@@ -98,6 +99,14 @@ namespace RTT.Presentation
                 Vector2 position = new Vector2(Padding + i * (SlotSize + SlotGap), 14f);
                 BuildSlot(frame.transform, i, position);
             }
+
+            _healthPips = new HeroHealthPips(frame.transform, hero.Config != null ? hero.Config.MaxHealth : 2);
+        }
+
+        /// <summary>刷新生命值（圆点的布局与配色都在 <see cref="HeroHealthPips"/> 里）。</summary>
+        internal void SetHealth(int current, int max)
+        {
+            _healthPips?.SetHealth(current, max);
         }
 
         /// <summary>当前操控英雄高亮：底板变亮 + 描边点亮。</summary>

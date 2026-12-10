@@ -40,6 +40,7 @@ namespace RTT.Presentation
         private EventSubscription<HeroSwitchedEvent> _switchedSubscription;
         private EventSubscription<StanceChangedEvent> _stanceSubscription;
         private EventSubscription<SkillCooldownUpdatedEvent> _cooldownSubscription;
+        private EventSubscription<HeroDamagedEvent> _damagedSubscription;
         private EventSubscription<LevelEndedEvent> _endedSubscription;
 
         private void Awake()
@@ -61,6 +62,7 @@ namespace RTT.Presentation
             _switchedSubscription = EventBus.Subscribe<HeroSwitchedEvent>(OnHeroSwitched);
             _stanceSubscription = EventBus.Subscribe<StanceChangedEvent>(OnStanceChanged);
             _cooldownSubscription = EventBus.Subscribe<SkillCooldownUpdatedEvent>(OnCooldownUpdated);
+            _damagedSubscription = EventBus.Subscribe<HeroDamagedEvent>(OnHeroDamaged);
             _endedSubscription = EventBus.Subscribe<LevelEndedEvent>(OnLevelEnded);
         }
 
@@ -69,6 +71,7 @@ namespace RTT.Presentation
             _switchedSubscription.Dispose();
             _stanceSubscription.Dispose();
             _cooldownSubscription.Dispose();
+            _damagedSubscription.Dispose();
             _endedSubscription.Dispose();
         }
 
@@ -146,8 +149,14 @@ namespace RTT.Presentation
             _cards[index].NotifyCooldown(evt.Skill, evt.Remaining, evt.Duration);
         }
 
-        private void OnLevelEnded(LevelEndedEvent evt)
+        private void OnHeroDamaged(HeroDamagedEvent evt)
         {
+            int index = (int)evt.Hero;
+            if (index < 0 || index >= _cards.Length || _cards[index] == null) return;
+            _cards[index].SetHealth(evt.Current, evt.Max);
+        }
+
+        private void OnLevelEnded(LevelEndedEvent evt)        {
             // 结算后世界已冻结，HUD 留着只会跟弹窗抢视线。
             if (_canvas != null) _canvas.enabled = false;
         }
@@ -158,6 +167,7 @@ namespace RTT.Presentation
             _switchedSubscription.Dispose();
             _stanceSubscription.Dispose();
             _cooldownSubscription.Dispose();
+            _damagedSubscription.Dispose();
             _endedSubscription.Dispose();
 
             if (_canvas != null) Destroy(_canvas.gameObject);

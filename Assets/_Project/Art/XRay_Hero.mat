@@ -25,6 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _DebugMode: 0
     - _DepthBias: 0.03
     - _FresnelBoost: 1
     - _FresnelPower: 2.4

@@ -74,6 +74,39 @@ namespace RTT.Core.Events
     }
 
     /// <summary>
+    /// 英雄受伤但未死亡。HUD 生命值、受伤音效与镜头反馈都据此刷新。
+    /// <para>
+    /// 刻意与 <see cref="HeroKilledEvent"/> 分开：受伤是可恢复的（Phase 4 只有 2 点血，
+    /// 挨一枪掉 1 点），表现层需要区分「掉血」与「阵亡」两套反馈。
+    /// </para>
+    /// </summary>
+    public readonly struct HeroDamagedEvent
+    {
+        public readonly HeroId Hero;
+
+        /// <summary>受伤瞬间的位置，用于受伤音效与镜头抖动锚点。</summary>
+        public readonly Vector3 Position;
+
+        /// <summary>扣除后的剩余生命值。</summary>
+        public readonly int Current;
+
+        /// <summary>生命值上限。</summary>
+        public readonly int Max;
+
+        /// <summary>开枪的守卫 ID；无明确凶手时为 <see cref="GuardIds.None"/>。</summary>
+        public readonly int AttackerGuardId;
+
+        public HeroDamagedEvent(HeroId hero, Vector3 position, int current, int max, int attackerGuardId)
+        {
+            Hero = hero;
+            Position = position;
+            Current = current;
+            Max = max;
+            AttackerGuardId = attackerGuardId;
+        }
+    }
+
+    /// <summary>
     /// 英雄被守卫击杀。关卡失败的触发点，同时也用于中断未完成的指令与影子队列。
     /// </summary>
     public readonly struct HeroKilledEvent

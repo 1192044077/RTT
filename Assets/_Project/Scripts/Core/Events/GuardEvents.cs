@@ -46,6 +46,29 @@ namespace RTT.Core.Events
         }
     }
 
+    /// <summary>
+    /// 守卫开火命中。AI 只负责「扣扳机」，掉血与死亡判定归 Gameplay 的 <c>HeroHealth</c>：
+    /// 这样 AI 不必认识生命值实现，将来加陷阱 / 环境伤害也能复用同一条链路。
+    /// </summary>
+    public readonly struct GuardFiredEvent
+    {
+        /// <summary>开枪的守卫 ID。</summary>
+        public readonly int GuardId;
+
+        /// <summary>被命中的英雄。</summary>
+        public readonly HeroId Victim;
+
+        /// <summary>命中瞬间英雄的位置。</summary>
+        public readonly Vector3 Position;
+
+        public GuardFiredEvent(int guardId, HeroId victim, Vector3 position)
+        {
+            GuardId = guardId;
+            Victim = victim;
+            Position = position;
+        }
+    }
+
     /// <summary>守卫被击杀。用于关卡结算的击杀计数，以及尸体对象的接管。</summary>
     public readonly struct GuardKilledEvent
     {
