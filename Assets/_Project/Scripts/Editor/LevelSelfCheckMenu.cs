@@ -19,7 +19,7 @@ namespace RTT.EditorTools
     /// </summary>
     public static class LevelSelfCheckMenu
     {
-        [MenuItem("Tools/RTT/关卡/1. 关卡自检（层 / 组件 / NavMesh）", priority = 11)]
+        [MenuItem("Tools/RTT/关卡/1. 关卡自检（层·组件·NavMesh）", priority = 11)]
         public static void Run()
         {
             var result = new LevelCheckResult();

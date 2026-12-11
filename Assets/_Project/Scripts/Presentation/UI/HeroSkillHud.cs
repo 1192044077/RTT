@@ -83,9 +83,13 @@ namespace RTT.Presentation
 
         private void Update()
         {
-            for (int i = 0; i < _cards.Length; i++)
+            // Build() 失败（缺 HeroSelectionManager、UiKit 建 Canvas 异常等）时两张表都是空的，
+            // 这里必须提前退出，否则每帧 NullReferenceException。
+            if (_cards == null || _cooldowns == null) return;
+
+            for (int i = 0; i < _cards.Length && i < _cooldowns.Length; i++)
             {
-                if (_cards[i] == null) continue;
+                if (_cards[i] == null || _cooldowns[i] == null) continue;
                 _cards[i].RefreshCooldowns(_cooldowns[i]);
             }
         }

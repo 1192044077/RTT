@@ -116,17 +116,23 @@ namespace RTT.Presentation
 
         private void LateUpdate()
         {
+            if (_entries == null) return;
+
             Quaternion rotation = _viewCamera != null ? _viewCamera.transform.rotation : Quaternion.identity;
 
             for (int i = 0; i < _entries.Length; i++)
             {
                 Entry entry = _entries[i];
+                if (entry == null) continue;
 
                 // 兜底同步：事件可能因为 Awake 顺序、GuardId 尚未分配等原因漏掉一次，
                 // 这里每帧读一次权威值，只在真的变了才重建 UI。事件仍是主驱动，这里只防漏。
                 SyncEntry(entry);
 
                 Transform anchor = entry.Anchor;
+
+                // 传感器在 Awake 之后才被销毁 / 从未建出来时 Anchor 是空的，跳过而不是每帧抛 NRE。
+                if (anchor == null) continue;
                 if (!anchor.gameObject.activeSelf) continue;
 
                 // 世界朝向对齐相机：文字与进度条始终正对玩家，不受守卫转身影响。

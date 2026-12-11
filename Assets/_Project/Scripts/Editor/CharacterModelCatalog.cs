@@ -27,7 +27,9 @@ namespace RTT.EditorTools
         {
             new ModelSpec { FileName = "character-knight.fbx", AssetName = "CharAnim_Blade", Label = "刃（knight）", IsHero = true, Hero = HeroId.Blade },
             new ModelSpec { FileName = "character-soldier.fbx", AssetName = "CharAnim_Crow", Label = "鸦（soldier）", IsHero = true, Hero = HeroId.Crow },
-            new ModelSpec { FileName = "character-zombie.fbx", AssetName = "CharAnim_Guard", Label = "守卫（zombie）", IsHero = false },
+            // 守卫用 alien：与 zombie 同一套 Generic 绑定（32 个 take，9 个动作槽位全覆盖），动画配置沿用 CharAnim_Guard（资产名不变，
+            // 场景与驱动的引用就不会断）。想换回 zombie 只改这一行 FileName / Label 再跑两个菜单即可。
+            new ModelSpec { FileName = "character-alien.fbx", AssetName = "CharAnim_Guard", Label = "守卫（alien）", IsHero = false },
         };
 
         /// <summary>低模 FBX 的工程内路径。</summary>

@@ -337,7 +337,15 @@ CharacterAnimationDriver（abstract）  : IsDead | Playables
 HeroAnimationDriver : 读 NavMeshAgent.velocity / HeroMotor.Stance / HeroCarryState.IsCarrying
   订阅 CommandStarted（记 Skill）→ CommandFinished(Succeeded)（播 Attack/Throw/Ranged）、
   CommandFailed（清 pending）、HeroKilledEvent（倒地定格）
-GuardAnimationDriver : 读 GuardController.Agent.velocity；GuardKilledEvent 匹配 ID + 轮询 GuardController.IsDead 双通道倒地
+GuardAnimationDriver : 读 GuardController.Agent.velocity（空则懒补一次解析）；Idle ↔ Walk 按速度混合；
+  GuardFiredEvent 匹配 ID → TriggerOneShot(_attackPose, _attackRate) 播攻击（默认 Ranged=holding-right-shoot，
+  可切 TwoHandedShot=Throw / MeleeSwing=Attack）；GuardKilledEvent 匹配 ID + 轮询 GuardController.IsDead 双通道倒地。
+  _logAnimation 勾选后每次开火打一行日志（排查攻击没动作）。
+  // 注意：攻击动作只在「扣扳机那一帧」播 0.2s；警戒前摇期间守卫保持待机，素材里没有 aim 动作
+WeaponAttachment : 运行时把武器 SetParent 到骨骼（这套低模没有手部骨骼，只能挂 arm-right / arm-left），
+  Attach() 会同步把武器整棵子树设成骨骼所在层（否则墙后剪影里武器会"漏出来"）；Detach() 还原父级与层。
+  现场景里英雄武器（weapon-sword / weapon-bow）与守卫武器（weapon-shooter）都是**离线直接烘在 arm-right 下**的普通子物体
+  （不再靠本组件运行时吸），缩放 1、旋转 identity；枪口是模型局部 +Z 端，identity 即朝前。
 CharacterVisualSync （internal）：SmoothDamp 位置 + MoveTowardsAngle 朝向 + 保留模型轴向修正（只叠加 Y 轴）
 Editor：Tools/RTT/角色动画/{1. 生成动画配置 (SO)，2. 挂接模型到英雄与守卫}
   // 1 从 FBX 子资产按 take 名填 SO，步幅取 HeroConfigSO/GuardConfigSO 的真实移速

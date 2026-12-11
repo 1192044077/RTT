@@ -69,6 +69,8 @@ namespace RTT.EditorTools
             Undo.SetCurrentGroupName($"挂接角色模型：{root.name}");
             int group = Undo.GetCurrentGroup();
 
+            RemoveReplacedModel(root, driver, modelAsset.name);
+
             GameObject instance = FindExistingModel(root.transform, modelAsset.name);
             if (instance == null)
             {
@@ -79,6 +81,7 @@ namespace RTT.EditorTools
             }
 
             DisableWhiteBoxBodies(root, instance.transform);
+            ApplyXRayLayer(instance.transform, driverType);
             WireDriver(driver, root, instance.transform, setAsset, driverType);
 
             Undo.CollapseUndoOperations(group);
@@ -123,6 +126,49 @@ namespace RTT.EditorTools
                 serialized.FindProperty("_guard").objectReferenceValue = root.GetComponent<GuardController>();
             }
 
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// 新实例会带上 prefab 自己的层（alien 的根是 Default），而 X-Ray 剪影是按 XRayHero / XRayGuard
+        /// 层筛渲染器的——不补这一步，换完模型剪影会静默失效（人会整只消失）。
+        /// </summary>
+        private static void ApplyXRayLayer(Transform modelRoot, System.Type driverType)
+        {
+            string layerName = driverType == typeof(HeroAnimationDriver)
+                ? XRayLayers.HeroName
+                : XRayLayers.GuardName;
+
+            int layer = LayerMask.NameToLayer(layerName);
+            if (layer < 0) return;
+
+            foreach (Renderer renderer in modelRoot.GetComponentsInChildren<Renderer>(true))
+            {
+                if (renderer.gameObject.layer == layer) continue;
+
+                Undo.RecordObject(renderer.gameObject, "设置 X-Ray 层");
+                renderer.gameObject.layer = layer;
+            }
+        }
+
+        /// <summary>
+        /// 换模型时（zombie → alien）旧实例仍挂在根下：先删掉它，否则新旧两个模型会叠在一起。
+        /// 只删驱动 <c>_visual</c> 指着的那个模型节点，不动视野锥等其它子物体。
+        /// </summary>
+        private static void RemoveReplacedModel(GameObject root, CharacterAnimationDriver driver, string targetModelName)
+        {
+            var serialized = new SerializedObject(driver);
+            SerializedProperty visual = serialized.FindProperty("_visual");
+
+            if (visual == null) return;
+
+            Transform previous = visual.objectReferenceValue as Transform;
+            if (previous == null) return;
+            if (previous.name == targetModelName) return;
+            if (!previous.IsChildOf(root.transform)) return;
+
+            Undo.DestroyObjectImmediate(previous.gameObject);
+            visual.objectReferenceValue = null;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 

@@ -129,16 +129,25 @@ namespace RTT.EditorTools
 
         private static void CheckOnNavMesh(Vector3 position, string label, LevelCheckResult result)
         {
-            if (!NavMesh.SamplePosition(position, out _, NavMeshTolerance, NavMesh.AllAreas))
+            if (!NavMesh.SamplePosition(ToGround(position), out _, NavMeshTolerance, NavMesh.AllAreas))
             {
                 result.Error($"{label} 不在 NavMesh 上（{position}），所有移动都会被忽略。");
             }
         }
 
+        /// <summary>
+        /// 角色根节点在胶囊中心（y = 1），而 NavMesh 贴在 y = 0。
+        /// 直接拿 transform.position 采样会差整整 1m，必然超出 0.5m 容差 —— 这里统一先落到地面。
+        /// </summary>
+        private static Vector3 ToGround(Vector3 position)
+        {
+            return new Vector3(position.x, 0f, position.z);
+        }
+
         private static void EnsureReachable(Vector3 from, Vector3 to, string label, LevelCheckResult result)
         {
             var path = new NavMeshPath();
-            if (!NavMesh.CalculatePath(from, to, NavMesh.AllAreas, path))
+            if (!NavMesh.CalculatePath(ToGround(from), ToGround(to), NavMesh.AllAreas, path))
             {
                 result.Error($"{label}：NavMesh 查询失败（终点可能不在蓝色区域内）。");
                 return;

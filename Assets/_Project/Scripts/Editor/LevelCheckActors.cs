@@ -63,6 +63,7 @@ namespace RTT.EditorTools
             }
 
             var positions = new Vector3[guards.Length];
+            var names = new string[guards.Length];
             float dashedRange = -1f;
 
             for (int i = 0; i < guards.Length; i++)
@@ -93,23 +94,41 @@ namespace RTT.EditorTools
                 }
 
                 positions[i] = go.transform.position;
+                names[i] = go.name;
                 result.Note($"守卫：{go.name} @ {go.transform.position}（{LayerMask.LayerToName(go.layer)}）");
             }
 
             // 互保校验：两名守卫间距超过虚线射程，就构不成「互相看得见对方的尸体」。
+            // 只在同区之间比：多区关卡里跨区本来就隔着墙，两两全比会刷出几十条无意义警告。
             if (dashedRange <= 0f) return;
 
             for (int i = 0; i < positions.Length; i++)
             {
                 for (int j = i + 1; j < positions.Length; j++)
                 {
+                    int zoneI = ZoneOf(names[i]);
+                    int zoneJ = ZoneOf(names[j]);
+                    if (zoneI >= 0 && zoneJ >= 0 && zoneI != zoneJ) continue;
+
                     float distance = Vector3.Distance(positions[i], positions[j]);
                     if (distance <= dashedRange) continue;
 
-                    result.Warn($"守卫对 [{i}] / [{j}] 间距 {distance:F1}m > 虚线射程 {dashedRange:F1}m，" +
+                    result.Warn($"守卫对 {names[i]} / {names[j]} 间距 {distance:F1}m > 虚线射程 {dashedRange:F1}m，" +
                                 "互保失效（杀掉一个不会被另一个看见）。");
                 }
             }
+        }
+
+        /// <summary>从 <c>Guard_3A_MutualA</c> 这种命名里取区号；取不到返回 -1（视为"不限定区"）。</summary>
+        private static int ZoneOf(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return -1;
+
+            int underscore = name.IndexOf('_');
+            if (underscore < 0 || underscore + 1 >= name.Length) return -1;
+
+            char digit = name[underscore + 1];
+            return digit >= '0' && digit <= '9' ? digit - '0' : -1;
         }
 
         private static void CheckLayers(LevelCheckResult result)

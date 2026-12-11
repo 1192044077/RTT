@@ -175,6 +175,10 @@ namespace RTT.Presentation
 
         private void ApplyVisual()
         {
+            // Awake 因缺 HeroUnit / Renderer 提前退出时 _materials 可能为空（或被 Destroy 过），
+            // 这里直接跳过：否则每帧都会在材质上抛 NRE，把 Console 刷满。
+            if (_materials == null || !_materials.IsValid) return;
+
             _appliedCrouch = _crouchBlend;
             _appliedAlpha = _alpha;
 

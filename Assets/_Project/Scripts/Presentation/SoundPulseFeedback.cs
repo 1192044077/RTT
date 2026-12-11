@@ -102,6 +102,8 @@ namespace RTT.Presentation
 
         private void OnSoundEmitted(SoundEmittedEvent evt)
         {
+            if (_pulses == null) return;
+
             Pulse pulse = _pulses[_nextIndex];
             _nextIndex = (_nextIndex + 1) % _pulses.Length;
 
@@ -119,6 +121,10 @@ namespace RTT.Presentation
 
         private void Update()
         {
+            // Awake 找不到 Shader 时池子没建起来；OnEnable 却仍可能订阅到事件，
+            // 这里与 OnSoundEmitted 一起判空，避免每帧 / 每次投石抛 NRE。
+            if (_pulses == null) return;
+
             float deltaTime = Time.deltaTime;
 
             for (int i = 0; i < _pulses.Length; i++)
