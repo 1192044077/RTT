@@ -42,11 +42,17 @@ namespace RTT.Gameplay.Cameras
         private float _targetDistance;
         private float _zoomVelocity;
 
+        // 回中（双击 1 / 2 把镜头拉回英雄）：状态机在 CameraFocusRig，玩家一推镜头就放弃。
+        private readonly CameraFocusRig _focus = new CameraFocusRig();
+
         /// <summary>当前水平朝向，度。</summary>
         public float CurrentYaw => _yaw;
 
         /// <summary>当前相机距离（已平滑），米。</summary>
         public float CurrentDistance => _currentDistance;
+
+        /// <summary>是否正在向某个点回中（玩家推镜头会立刻打断）。</summary>
+        public bool IsFocusing => _focus.IsActive;
 
         /// <summary>当前使用的配置。</summary>
         public CameraConfigSO Config => _config;
@@ -101,9 +107,41 @@ namespace RTT.Gameplay.Cameras
 
             HandleRotation();
             HandleZoom(deltaTime);
-            HandlePan(deltaTime);
+
+            // 回中优先：拉回英雄的这段时间不响应平移；玩家自己推镜头会立刻让位（见 HandleFocus）。
+            if (!HandleFocus(deltaTime)) HandlePan(deltaTime);
 
             ApplyTransform();
+        }
+
+        /// <summary>
+        /// 把镜头平滑移到指定世界点（只取 XZ，Y 保持 Rig 的原高度），并夹进地图边界。
+        /// 由双击数字键的 <see cref="RTT.Gameplay.Units.HeroSelectionManager"/> 调用。
+        /// </summary>
+        public void FocusOn(Vector3 worldPoint)
+        {
+            _focus.Begin(_config.ClampToBounds(new Vector3(worldPoint.x, transform.position.y, worldPoint.z)));
+        }
+
+        /// <summary>放弃正在进行的回中（结算、切关等外部时机可主动调用）。</summary>
+        public void CancelFocus()
+        {
+            _focus.Cancel();
+        }
+
+        /// <summary>本帧是否由回中接管了位置；接管时不要再叠加 WASD 平移，两者会互相打架。</summary>
+        private bool HandleFocus(float deltaTime)
+        {
+            // 玩家自己推镜头 / 拖旋转 → 立刻放弃回中，操作权永远优先于自动镜头。
+            if (_input.MoveAxis.sqrMagnitude > 0.000001f || _input.RotateDragDelta != 0f)
+            {
+                _focus.Cancel();
+            }
+
+            if (!_focus.Step(transform.position, _config.FocusSmoothTime, deltaTime, out Vector3 next)) return false;
+
+            transform.position = _config.ClampToBounds(next);
+            return true;
         }
 
         /// <summary>
@@ -173,6 +211,9 @@ namespace RTT.Gameplay.Cameras
         /// <summary>把 yaw / 距离写回 Transform。俯仰每帧从配置读取，方便运行时调参。</summary>
         private void ApplyTransform()
         {
+            // 每帧兜底夹一次：除了 WASD 与回中，其他任何改动（外部脚本、编辑器改数）也不会把视点带出地图。
+            transform.position = _config.ClampToBounds(transform.position);
+
             transform.localRotation = Quaternion.Euler(_config.PitchAngle, _yaw, 0f);
 
             // 子相机沿 Rig 的 -Z 后退 distance；配合 Rig 的俯仰，相机始终看向聚焦点。
@@ -188,6 +229,12 @@ namespace RTT.Gameplay.Cameras
             Vector3 center = new Vector3(bounds.center.x, transform.position.y, bounds.center.y);
             Gizmos.color = new Color(0.2f, 0.85f, 1f, 0.8f);
             Gizmos.DrawWireCube(center, new Vector3(bounds.width, 0.01f, bounds.height));
+
+            // 实际生效的夹取范围（绿色，已按 EdgeInset 内缩）：视点永远不会跑到这条线外。
+            Rect clamp = _config.ClampRectXZ;
+            Vector3 clampCenter = new Vector3(clamp.center.x, transform.position.y + 0.02f, clamp.center.y);
+            Gizmos.color = new Color(0.3f, 1f, 0.45f, 0.9f);
+            Gizmos.DrawWireCube(clampCenter, new Vector3(clamp.width, 0.01f, clamp.height));
 
             // 当前视线方向与距离（黄色）。
             float distance = Application.isPlaying ? _currentDistance : _config.DefaultDistance;

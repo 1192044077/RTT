@@ -20,5 +20,7 @@ MonoBehaviour:
   _zoomSmoothTime: 0.12
   _dragRotateDegreesPerPixel: 0.25
   _pitchAngle: 45
-  _boundsMinXZ: {x: -30, y: -20}
-  _boundsMaxXZ: {x: 22, y: 20}
+  _boundsMinXZ: {x: -28, y: -18}
+  _boundsMaxXZ: {x: 20, y: 18}
+  _edgeInset: 2
+  _focusSmoothTime: 0.18

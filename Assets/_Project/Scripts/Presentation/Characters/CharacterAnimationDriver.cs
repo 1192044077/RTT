@@ -13,7 +13,7 @@ namespace RTT.Presentation
     /// <para>子类只实现 <see cref="HorizontalSpeed"/> 与（可选）<see cref="BaseSlot"/> / <see cref="IsSprinting"/>，
     /// 再在 <see cref="OnDriverAwake"/> 里订阅事件即可。</para>
     /// </summary>
-    public abstract class CharacterAnimationDriver : MonoBehaviour
+    public abstract partial class CharacterAnimationDriver : MonoBehaviour
     {
         // 位移小于这个值就当"没动"：NavMeshAgent 停下后速度会有一小段残余抖动。
         private const float MinMoveSpeed = 0.08f;
@@ -92,7 +92,14 @@ namespace RTT.Presentation
             _visualSync.Apply(
                 transform, _visual, _groundOffset, _followSmoothTime,
                 _visualYawOffset, _yawDegreesPerSecond, deltaTime);
+
+            // 视觉根同步之后的自定义偏移（步态起伏、扛尸摇晃）。放在同步之后写，
+            // 下一帧会被 Apply 重写回基准值，所以天然不累积。
+            ApplyVisualOffset(deltaTime);
         }
+
+        /// <summary>视觉根同步完成后的自定义偏移钩子（步态起伏、扛尸摇晃），实现在 .Pose.cs。</summary>
+        protected virtual void ApplyVisualOffset(float deltaTime) { }
 
         private void OnDestroy()
         {
@@ -103,33 +110,6 @@ namespace RTT.Presentation
 
         /// <summary>子类销毁钩子（退订事件）。基类随后会销毁动画图。</summary>
         protected virtual void OnDriverDestroy() { }
-
-        /// <summary>播放一次技能动作（播放完自动回到移动状态）。</summary>
-        protected void TriggerOneShot(AnimationPlayableSet.Slot slot, float rate = 1f)
-        {
-            if (_dead || Playables == null || !Playables.IsValid) return;
-            if (!Playables.HasClip(slot)) return;
-
-            _oneShotSlot = slot;
-            _oneShotRate = Mathf.Max(0.05f, rate);
-            _oneShotActive = true;
-            Playables.Restart(slot);
-        }
-
-        /// <summary>播放倒地并定格在最后一帧；之后不再接受任何动作。</summary>
-        protected void TriggerDeath()
-        {
-            if (_dead) return;
-
-            _dead = true;
-            _oneShotActive = false;
-
-            if (Playables == null || !Playables.IsValid) return;
-
-            Playables.Restart(AnimationPlayableSet.Slot.Die);
-            Playables.SetTarget(AnimationPlayableSet.Slot.Die, 1f);
-            Playables.Apply(0.0001f, 100f);
-        }
 
         private void BuildPlayables()
         {
@@ -207,7 +187,11 @@ namespace RTT.Presentation
         /// 在两个槽位之间按"当前速度 / 步幅速度"做交叉淡入，并给移动槽设播放速度。
         /// <paramref name="baseSlot"/> 与 <paramref name="moveSlot"/> 相同表示"一个动作扛下所有"（蹲伏 / 扛尸）。
         /// </summary>
-        protected void ApplyBlend(float speed, AnimationPlayableSet.Slot baseSlot, AnimationPlayableSet.Slot moveSlot)
+        /// <param name="maxBlend">
+        /// 移动槽的权重上限（0–1）。蹲伏 / 扛尸只有静态姿势、没有专用的行走循环，
+        /// 用 0.3~0.45 把走路循环叠一点进去，腿才有动作；1 表示完全过渡到走/跑。
+        /// </param>
+        protected void ApplyBlend(float speed, AnimationPlayableSet.Slot baseSlot, AnimationPlayableSet.Slot moveSlot, float maxBlend = 1f)
         {
             float stride = StrideOf(moveSlot);
 
@@ -220,6 +204,7 @@ namespace RTT.Presentation
 
             // 走起来 60% 步幅就算"完全在走"，避免起步时两个动作各占一半显得发飘。
             float blend = stride <= 0f ? 0f : Mathf.Clamp01(speed / (stride * 0.6f));
+            blend = Mathf.Clamp01(blend * Mathf.Clamp01(maxBlend));
 
             Playables.SetTarget(baseSlot, 1f - blend);
             Playables.SetTarget(moveSlot, blend);

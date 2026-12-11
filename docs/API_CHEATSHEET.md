@@ -69,7 +69,9 @@ CorpseRegistry        : Capacity=8 / Count / Get(int) / Register / Unregister / 
 ```
 CameraConfigSO : PanSpeed 18 | ZoomSensitivity 2.5 | MinDistance 10 | MaxDistance 30
                  DefaultDistance 18 | ZoomSmoothTime 0.12 | DragRotateDegreesPerPixel 0.25
-                 PitchAngle 45 | BoundsMinXZ | BoundsMaxXZ | BoundsXZ(Rect) | ClampToBounds(Vector3)
+                 PitchAngle 45 | BoundsMinXZ | BoundsMaxXZ | EdgeInset(视点内缩,默认2)
+                 FocusSmoothTime(双击回中平滑,默认0.18) | BoundsXZ(Rect) | ClampRectXZ(Rect,已内缩) | ClampToBounds(Vector3)
+RtsCameraController : CurrentYaw | CurrentDistance | Config | IsFocusing | FocusOn(Vector3) | CancelFocus()
 HeroConfigSO   : Id | WalkSpeed | CrouchSpeed | SprintSpeed | TurnAngularSpeed
                  DoubleClickWindow 0.3 | DoubleClickMaxDistance 0.5 | SprintNoiseRadius
                  Skills(SkillConfigSO[]) | TryGetSkill(SkillType, out SkillConfigSO)
@@ -93,7 +95,7 @@ ShadowModeConfigSO : TimeScale 0.5 | IsRealtime
 ### Inputs
 ```
 PlayerInput（[DefaultExecutionOrder(-100)]，唯一读 Input 的地方）
-  MoveAxis(Vector2,已归一) | ZoomDelta | RotateDragDelta | SelectSlot(int)
+  MoveAxis(Vector2,已归一) | ZoomDelta | RotateDragDelta | SelectSlot(int) | SelectSlotDouble(int)
   CyclePressed | PrimaryPressed | SecondaryPressed | ToggleStancePressed
   SkillSlotPressed(int, Q=0/E=1) | CancelPressed | PointerRay | HasPointerRay
   ToggleShadowPressed(Shift) | ConfirmPressed(Enter)
@@ -334,9 +336,15 @@ CharacterAnimationDriver（abstract）  : IsDead | Playables
   子类只实现 HorizontalSpeed（+ 可选 BaseSlot / IsSprinting），在 OnDriverAwake 里订阅事件，
   OnDriverDestroy 里退订（**不要自己写 Awake/OnDestroy**，会盖掉基类）。
   播放速度 = 实际速度 / 步幅速度（夹 0.55~1.9）；视觉根在 LateUpdate 做 SmoothDamp 跟随 + Y 轴朝向缓动。
+  钩子 ApplyVisualOffset(dt)（.Pose.cs）：视觉根同步**之后**调，供子类叠加步态起伏；
+  配套 OffsetVisualPosition / OffsetVisualRoll（只改 _visual，不碰逻辑根）。
+  一次性动作 TriggerOneShot / 倒地 TriggerDeath 也在 .Pose.cs（基类本体守住行数上限）。
 HeroAnimationDriver : 读 NavMeshAgent.velocity / HeroMotor.Stance / HeroCarryState.IsCarrying
   订阅 CommandStarted（记 Skill）→ CommandFinished(Succeeded)（播 Attack/Throw/Ranged）、
   CommandFailed（清 pending）、HeroKilledEvent（倒地定格）
+  蹲伏 / 扛尸：素材的 crouch、holding-both 是**纯静态姿势**（实测 0 条曲线有变化），单靠它们移动就是滑行；
+  所以用 GaitBob 做两件事——① 把 Walk 按 WalkBlend（蹲行 0.38 / 扛尸 0.42）叠一点给腿动作；
+  ② 程序化 bob(0~3cm) + roll(±2.2°) 补落脚感，相位按 speed/stride/片段时长推进，速度 0 时归零。
 GuardAnimationDriver : 读 GuardController.Agent.velocity（空则懒补一次解析）；Idle ↔ Walk 按速度混合；
   GuardFiredEvent 匹配 ID → TriggerOneShot(_attackPose, _attackRate) 播攻击（默认 Ranged=holding-right-shoot，
   可切 TwoHandedShot=Throw / MeleeSwing=Attack）；GuardKilledEvent 匹配 ID + 轮询 GuardController.IsDead 双通道倒地。

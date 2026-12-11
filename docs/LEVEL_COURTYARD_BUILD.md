@@ -278,7 +278,9 @@ Level_Courtyard (空物体, 位置 0,0,0)
 |---|---|---|---|
 | `_defaultDistance` | 18 | **16** | 16 距离 + 45° 俯角 ≈ 上方 11m、地平可见 12m，刚好一屏一区 |
 | `_minDistance` / `_maxDistance` | 10 / 30 | 10 / 26 | 上限收到 26，避免拉远后细节看不清 |
-| `_boundsMinXZ` / `_boundsMaxXZ` | ±25 | **±24** | 视野边缘别贴着墙，留 2m 余量 |
+| `_boundsMinXZ` / `_boundsMaxXZ` | ±25 | **世界内侧 (-28,-18)~(20,18)** | 4 区庭院外墙内侧就是这个范围；填世界外侧会看到墙外空白 |
+| `_edgeInset` | — | **2** | 聚焦点再往里收 2m，贴边时画面不露出地图外 |
+| `_focusSmoothTime` | — | **0.18** | 双击 1 / 2 把镜头拉回英雄的平滑时长 |
 | `_panSpeed` | 18 | 18 | 不动 |
 
 ---
@@ -392,7 +394,7 @@ Level_Courtyard (空物体, 位置 0,0,0)
 |---|---|
 | `Courtyard_GuardPerception` | 65° / 6.5 / 12.5 / 32 采样 / 增速 50 / 衰减 25 / 远距倍率 0.40 / 贴脸 1.6 / 尸体警戒 40 |
 | `Courtyard_GuardConfig` | 巡逻移速 1.7 → 1.8 |
-| `Courtyard_CameraConfig` | 默认距离 18 → 16，上限 30 → 26，边界 ±25 → ±24 |
+| `Courtyard_CameraConfig` | 默认距离 18 → 16，上限 30 → 26，边界改为世界内侧 (-28,-18)~(20,18)，`_edgeInset` 2，`_focusSmoothTime` 0.18 |
 | `Courtyard_Skill_Blade_Assassinate` | 冷却 4 → 6 |
 | `Courtyard_Skill_Blade_CarryCorpse` | 拖尸移速倍率 0.55 → 0.60 |
 | `Courtyard_Skill_Crow_ThrowStone` | 射程 12 → 10，冷却 0.5 → 1.0 |
@@ -417,3 +419,42 @@ Level_Courtyard (空物体, 位置 0,0,0)
 
 把上面 6 处字段指回 `Default*` / `Skill_*` / `HeroConfig_*` 即可，无需删资产（`Courtyard_*` 留着当另一套档位，
 以后做"困难模式"可以直接换）。
+
+### 道具美术替换（已落地）
+
+白盒立方体已换成 `Assets/_Project/Prefabs/` 下的模型预制体，位置沿用原 `BoxSpec` 坐标：
+
+| 原白盒 | 换成 | 层 | 备注 |
+|---|---|---|---|
+| `Prop_Crate_*`（6 个） | `Chest.prefab`（chest.fbx，scale 2.5） | Obstacle(6) | 碰撞体按渲染包围盒补 `BoxCollider` ≈1.25×1.13×1.25m |
+| `Prop_Barrel_*`（3 个） | `Barrel.prefab`（barrel.fbx，scale 2.5） | Obstacle(6) | 同上 ≈1.3×1.19×1.3m |
+| `Prop_Lantern_*`（8 个） | `Pillar.prefab`（template-detail.fbx，scale 1） | Obstacle(6) | **暖光点光源随灯柱一起删除**；柱高 4.23m、footprint 1.79m，比原灯笼宽很多 |
+| `Bush_*`（4 个） | `Bush.prefab`（grass-large.fbx，scale 7/10/7） | Bush(7) | 自带 BoxCollider；不进 NavMesh、不挡视线（只挡镜头做剪影） |
+
+- 名字按"位置后缀"统一：`Chest_2A` / `Barrel_4A` / `Pillar_3B` / `Bush_2A`。
+  `Pillar_1B` 是手工替换的那根（原来被预制体自带名字显示成 `Pillar_1A`，重名才改名）。
+- `Prop_Rockery_2A` / `Prop_Pillar_3A` 是规格表里的**白盒假石与方柱**，不属于这四类，保持立方体。
+- 替换后必须**重烘 NavMesh**（新障碍物有碰撞体），并跑一次 `关卡/1. 关卡自检`。
+- ⚠️ `Tools/RTT/关卡/2. 一键生成` / `3. 重建` 仍然是白盒版本，重跑会把道具打回立方体。
+
+### 墙体美术（template 套件，已落地）
+
+墙体全部换成 `Art/3d/Scene/template-wall*.fbx` 的模组件，**每段墙的 BoxCollider 原样保留**（NavMesh / 视线 / 自检的真值），
+只替换子物体。一键重拼：`Tools/RTT/关卡/4. 重拼墙体（template 套件）`（`CourtyardWallDresser`）。
+
+| 用途 | 部件 | 处理 |
+|---|---|---|
+| 主体 | `template-wall`（4×4.15×2m） | 按段长等比拉长；厚度压到 0.6、高度压到 3.0，与碰撞盒一致 |
+| 壁柱 | `template-wall-detail-a` | 内部隔墙每 3 个模组换一个，带中置壁柱 |
+| 短墙 / 补齐 | `template-wall-half`（2×4.15×1.8m） | 段长 < 3.2m 时用它当基准 |
+| 外墙 | `template-wall-top`（4×4.5×0.62m） | 只给 4 面 `Wall_Outer_*`，原生厚度就≈0.6、几乎不压扁 |
+| 墙端柱 | `template-wall-corner`（1×4.05×1m） | 墙端顶不到别的墙时放一根，压成 1.0×3.0×0.6，**往墙里收半个**，不往门洞里伸 |
+| — | `template-wall-stairs` | 未使用：4.5m 高的三角斜撑，院内没有合适落点（要用可以放外墙外侧当扶壁） |
+
+要点：
+- 模型枢轴在**底面**，放置高度必须用碰撞盒的 `center.y - size.y/2`，直接用碰撞盒中心会让整排墙浮空 1.5m。
+- 模组只做视觉：模型自带碰撞体一律删掉，整棵子树归 `Obstacle(6)`（挡视线 + X-Ray 遮挡）。
+- 高度不按原模型的 4.15/4.5m 而是压到 **3.0m**：45° 镜头下墙高每多 1m 就多遮住身后 1m 地面，4.15m 会把 3.4m 宽的走廊整条遮死。
+- 当前产出：28 段 → 86 个模组 + 56 根转角柱（转角柱数量随墙体连接关系变化，门洞两侧才会出现）。
+
+

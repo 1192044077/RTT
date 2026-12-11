@@ -5,7 +5,7 @@ using UnityEngine;
 namespace RTT.Gameplay.Units
 {
     /// <summary>
-    /// 英雄的"搬运尸体"状态：持有被扛的尸体、让它跟随背后锚点、搬运时降速并强制站立。
+    /// 英雄的"搬运尸体"状态：持有被扛的尸体、让它躺在英雄身前、搬运时降速并强制站立。
     /// <para>
     /// 为什么独立成组件而不是塞进指令：搬运是**持续状态**，跨越多条指令
     /// （扛起 → 自由移动 → 放下）。<see cref="RTT.Gameplay.Commands.ICommand"/> 的契约是"结束即释放"，
@@ -53,7 +53,7 @@ namespace RTT.Gameplay.Units
             }
         }
 
-        /// <summary>开始搬运。强制站立、按配置降速，并把尸体贴到背后锚点。</summary>
+        /// <summary>开始搬运。强制站立、按配置降速，并把尸体摆到英雄身前。</summary>
         public void BeginCarry(ICarryableCorpse corpse, SkillConfigSO config)
         {
             if (corpse == null || config == null || IsCarrying) return;
@@ -109,19 +109,27 @@ namespace RTT.Gameplay.Units
             UpdateCorpseAnchor();
         }
 
+        /// <summary>
+        /// 把尸体摆到英雄身前：朝向直接跟英雄走，位置按 <see cref="SkillConfigSO.CarryOffset"/> 摆。
+        /// <para>
+        /// 不用"按包围盒反推视觉中心"那套：尸体的视觉根（模型实例）由
+        /// <c>CharacterVisualSync</c> 自己按"逻辑根 + 地面偏移 + 朝向"摆放，并不是刚性父子关系，
+        /// 拿 Renderer.bounds 去反推只会把根节点推到奇怪的地方。躺姿相对根节点的固定偏移直接写进配置值即可。
+        /// </para>
+        /// </summary>
         private void UpdateCorpseAnchor()
         {
             if (_corpse == null) return;
 
-            // 锚点取英雄背后，Y 贴英雄脚底，避免尸体浮空或陷进地面。
-            Vector3 anchor = transform.position + transform.rotation * _carryOffset;
-            anchor.y = transform.position.y;
-            _corpse.Transform.position = anchor;
+            Quaternion rotation = transform.rotation;
+            Vector3 anchor = transform.position + rotation * _carryOffset;
+
+            _corpse.Transform.SetPositionAndRotation(anchor, rotation);
         }
 
         private void OnDisable()
         {
-            // 组件被禁用（切场景 / 关闭）时把尸体放回原地，避免它永久挂在英雄背后。
+            // 组件被禁用（切场景 / 关闭）时把尸体放回原地，避免它永久挂在英雄身前。
             if (IsCarrying) DropAtCurrentPosition();
         }
     }

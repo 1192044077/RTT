@@ -30,11 +30,11 @@ namespace RTT.EditorTools.LevelBuilder
         public const string HeroBladeConfigAssetPath = "Assets/_Project/Data/Courtyard_HeroConfig_Blade.asset";
         public const string HeroCrowConfigAssetPath = "Assets/_Project/Data/Courtyard_HeroConfig_Crow.asset";
 
-        // 地图地面与相机边界（外墙范围 X: -28..20, Z: -18..18）
+        // 地图地面与相机边界（外墙内侧 X: -28..20, Z: -18..18；外墙实体在 x=-28.3 / 20.3、z=±18.3）
         public static readonly Vector3 GroundCenter = new Vector3(-4f, 0f, 0f);
         public static readonly Vector3 GroundSize = new Vector3(54f, 0.2f, 42f);
-        public static readonly Vector2 CameraBoundsMinXZ = new Vector2(-30f, -20f);
-        public static readonly Vector2 CameraBoundsMaxXZ = new Vector2(22f, 20f);
+        public static readonly Vector2 CameraBoundsMinXZ = new Vector2(-28f, -18f);
+        public static readonly Vector2 CameraBoundsMaxXZ = new Vector2(20f, 18f);
 
         public const float WallThickness = 0.6f;
         public const float WallHeight = 3.0f;

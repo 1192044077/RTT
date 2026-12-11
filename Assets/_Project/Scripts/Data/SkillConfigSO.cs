@@ -68,8 +68,8 @@ namespace RTT.Data
         private float _carrySpeedMultiplier = 0.55f;
 
         [SerializeField]
-        [Tooltip("被扛尸体相对英雄的本地偏移（背后锚点）。Y 会被贴到英雄脚底高度。")]
-        private Vector3 _carryOffset = new Vector3(0f, 0f, -0.9f);
+        [Tooltip("被扛尸体相对英雄的本地偏移：z 为身前距离（米），y 一般留 0（与英雄根同高；尸体的贴地偏移由动画驱动的 groundOffset 负责）。")]
+        private Vector3 _carryOffset = new Vector3(0f, 0f, 1.95f);
 
         [SerializeField]
         [Tooltip("搬运尸体期间该技能是否仍可使用。藏尸技能自身为 true（用于放下），暗杀必须为 false。")]
@@ -94,7 +94,7 @@ namespace RTT.Data
         /// <summary>搬运尸体时的移速倍率（相对站立速度）。</summary>
         public float CarrySpeedMultiplier => _carrySpeedMultiplier;
 
-        /// <summary>被扛尸体相对英雄的本地偏移（背后锚点）。</summary>
+        /// <summary>被扛尸体相对英雄的本地偏移（z 为身前距离，y 一般留 0）。</summary>
         public Vector3 CarryOffset => _carryOffset;
 
         /// <summary>搬运尸体期间该技能是否仍可使用（藏尸技能自身为 true）。</summary>

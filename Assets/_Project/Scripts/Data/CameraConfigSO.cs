@@ -53,12 +53,23 @@ namespace RTT.Data
 
         [Header("地图边界（XZ 平面）")]
         [SerializeField]
-        [Tooltip("边界下界，仅使用 x / y 分量，分别对应世界坐标的 x / z。")]
+        [Tooltip("边界下界，仅使用 x / y 分量，分别对应世界坐标的 x / z。请填**世界实际范围**（外墙内侧）。")]
         private Vector2 _boundsMinXZ = new Vector2(-25f, -25f);
 
         [SerializeField]
-        [Tooltip("边界上界，仅使用 x / y 分量，分别对应世界坐标的 x / z。")]
+        [Tooltip("边界上界，仅使用 x / y 分量，分别对应世界坐标的 x / z。请填**世界实际范围**（外墙内侧）。")]
         private Vector2 _boundsMaxXZ = new Vector2(25f, 25f);
+
+        [SerializeField]
+        [Min(0f)]
+        [Tooltip("边界内缩，米。聚焦点会被夹到「世界边界再往里收这么多」，免得贴着墙时画面里露出地图外的空白。")]
+        private float _edgeInset = 2f;
+
+        [Header("回中")]
+        [SerializeField]
+        [Min(0.01f)]
+        [Tooltip("双击数字键把镜头拉回英雄时的平滑时长，秒。0.01 约等于瞬间切过去，0.3 以上会明显拖尾。")]
+        private float _focusSmoothTime = 0.18f;
 
         public float PanSpeed => _panSpeed;
         public float ZoomSensitivity => _zoomSensitivity;
@@ -70,15 +81,33 @@ namespace RTT.Data
         public float PitchAngle => _pitchAngle;
         public Vector2 BoundsMinXZ => _boundsMinXZ;
         public Vector2 BoundsMaxXZ => _boundsMaxXZ;
+        public float EdgeInset => _edgeInset;
+        public float FocusSmoothTime => _focusSmoothTime;
 
         /// <summary>边界矩形：x/y 对应世界的 x/z，width/height 对应 x/z 跨度。供控制器做限制与 Gizmos 绘制。</summary>
         public Rect BoundsXZ => Rect.MinMaxRect(_boundsMinXZ.x, _boundsMinXZ.y, _boundsMaxXZ.x, _boundsMaxXZ.y);
 
-        /// <summary>把世界坐标的 XZ 投影夹到地图边界内，Y 分量原样返回。</summary>
+        /// <summary>夹取时真正生效的矩形（已按 <see cref="EdgeInset"/> 内缩）。内缩过量时退化为整块边界。</summary>
+        public Rect ClampRectXZ
+        {
+            get
+            {
+                Rect bounds = BoundsXZ;
+                float insetX = Mathf.Min(_edgeInset, bounds.width * 0.5f);
+                float insetZ = Mathf.Min(_edgeInset, bounds.height * 0.5f);
+
+                return Rect.MinMaxRect(
+                    bounds.xMin + insetX, bounds.yMin + insetZ,
+                    bounds.xMax - insetX, bounds.yMax - insetZ);
+            }
+        }
+
+        /// <summary>把世界坐标的 XZ 投影夹到地图边界（含内缩）内，Y 分量原样返回。</summary>
         public Vector3 ClampToBounds(Vector3 position)
         {
-            position.x = Mathf.Clamp(position.x, _boundsMinXZ.x, _boundsMaxXZ.x);
-            position.z = Mathf.Clamp(position.z, _boundsMinXZ.y, _boundsMaxXZ.y);
+            Rect rect = ClampRectXZ;
+            position.x = Mathf.Clamp(position.x, rect.xMin, rect.xMax);
+            position.z = Mathf.Clamp(position.z, rect.yMin, rect.yMax);
             return position;
         }
 
@@ -98,6 +127,9 @@ namespace RTT.Data
 
             _boundsMaxXZ.x = Mathf.Max(_boundsMinXZ.x, _boundsMaxXZ.x);
             _boundsMaxXZ.y = Mathf.Max(_boundsMinXZ.y, _boundsMaxXZ.y);
+
+            _edgeInset = Mathf.Max(0f, _edgeInset);
+            _focusSmoothTime = Mathf.Max(0.01f, _focusSmoothTime);
         }
     }
 }

@@ -20,10 +20,16 @@ namespace RTT.Gameplay.Inputs
         [Tooltip("用于屏幕坐标转射线。留空时在 Awake 中用 Camera.main 兜底一次。")]
         private Camera _pointerCamera;
 
+        // 数字键双击窗口，秒。与 HeroConfigSO.DoubleClickWindow（右键双击冲刺）保持同一手感节奏。
+        private const float SlotDoubleClickSeconds = 0.3f;
+
         private Vector2 _moveAxis;
         private float _zoomDelta;
         private float _rotateDragDelta;
         private int _selectSlot = -1;
+        private int _selectSlotDouble = -1;
+        private int _lastSelectSlot = -1;
+        private float _lastSelectTime = float.NegativeInfinity;
         private int _skillSlotPressed = -1;
         private bool _cyclePressed;
         private bool _primaryPressed;
@@ -62,6 +68,9 @@ namespace RTT.Gameplay.Inputs
 
         /// <summary>本帧按下的小队编号键：-1 无，0 = 数字 1，1 = 数字 2。</summary>
         public int SelectSlot => _locked ? -1 : _selectSlot;
+
+        /// <summary>本帧"双击"了哪个小队编号键：-1 无，0 = 数字 1，1 = 数字 2（双击当帧只报一次）。</summary>
+        public int SelectSlotDouble => _locked ? -1 : _selectSlotDouble;
 
         /// <summary>本帧是否按下 Tab（轮切）。</summary>
         public bool CyclePressed => !_locked && _cyclePressed;
@@ -190,8 +199,11 @@ namespace RTT.Gameplay.Inputs
         private void SampleDiscreteInput()
         {
             _selectSlot = -1;
+            _selectSlotDouble = -1;
             if (Input.GetKeyDown(KeyCode.Alpha1)) _selectSlot = 0;
             else if (Input.GetKeyDown(KeyCode.Alpha2)) _selectSlot = 1;
+
+            DetectSlotDoubleClick();
 
             // Q / E 是技能槽位，不是技能本身：具体哪个技能由英雄配置的技能列表顺序决定。
             _skillSlotPressed = -1;
@@ -211,6 +223,19 @@ namespace RTT.Gameplay.Inputs
 
             // R 重载：结算后世界已冻结（timeScale = 0），但 Update 仍会被调用，所以这个键在结算后依然有效。
             _restartPressed = Input.GetKeyDown(KeyCode.R);
+        }
+
+        /// <summary>数字键双击识别：同键在窗口内按两次才算；触发后清掉上一击，连按三下不连发。</summary>
+        private void DetectSlotDoubleClick()
+        {
+            if (_selectSlot < 0) return;
+
+            float now = Time.unscaledTime;
+            bool isRepeat = _selectSlot == _lastSelectSlot && now - _lastSelectTime <= SlotDoubleClickSeconds;
+
+            _lastSelectSlot = isRepeat ? -1 : _selectSlot;
+            _lastSelectTime = isRepeat ? float.NegativeInfinity : now;
+            if (isRepeat) _selectSlotDouble = _selectSlot;
         }
 
         private void SamplePointer()

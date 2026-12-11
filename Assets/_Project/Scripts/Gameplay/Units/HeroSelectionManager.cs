@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using RTT.Core;
 using RTT.Core.Events;
+using RTT.Gameplay.Cameras;
 using RTT.Gameplay.Inputs;
 using UnityEngine;
 
@@ -30,6 +31,11 @@ namespace RTT.Gameplay.Units
         [Tooltip("场景中的全部英雄，顺序不作要求（Tab 按此顺序轮切）。")]
         private HeroUnit[] _heroes = new HeroUnit[HeroIds.Count];
 
+        [Header("镜头")]
+        [SerializeField]
+        [Tooltip("双击数字键时把镜头拉回该英雄。留空时在 Awake 中从场景查找一次（找不到就只是不回中，不影响选中）。")]
+        private RtsCameraController _camera;
+
         private HeroUnit _current;
 
         /// <summary>当前选中的英雄；Start 之前可能为空，配合 <see cref="HasSelection"/> 使用。</summary>
@@ -47,6 +53,9 @@ namespace RTT.Gameplay.Units
         private void Awake()
         {
             if (_input == null) _input = FindObjectOfType<PlayerInput>();
+
+            // 相机不是必需依赖：缺了只是不回中，别因此禁用整个选择器。
+            if (_camera == null) _camera = FindObjectOfType<RtsCameraController>();
 
             if (!ValidateSetup())
             {
@@ -66,6 +75,7 @@ namespace RTT.Gameplay.Units
         private void Update()
         {
             HandleSlotKeys();
+            HandleFocusRequest();
             HandleCycle();
             HandleClick();
         }
@@ -77,6 +87,21 @@ namespace RTT.Gameplay.Units
             if (slot < 0) return;
 
             SelectById(slot == 0 ? HeroId.Blade : HeroId.Crow);
+        }
+
+        /// <summary>
+        /// 双击 1 / 2：把镜头拉回该英雄。单击已经完成选中，这里只管镜头；
+        /// 仍按槽位查一遍英雄，避免"数组里没有这个 id"时把镜头拉到别人身上。
+        /// </summary>
+        private void HandleFocusRequest()
+        {
+            int slot = _input.SelectSlotDouble;
+            if (slot < 0 || _camera == null) return;
+
+            HeroUnit hero = ResolveById(slot == 0 ? HeroId.Blade : HeroId.Crow);
+            if (hero == null) return;
+
+            _camera.FocusOn(hero.transform.position);
         }
 
         /// <summary>Tab 按数组顺序轮切。</summary>
@@ -129,15 +154,20 @@ namespace RTT.Gameplay.Units
 
         private void SelectById(HeroId id)
         {
+            HeroUnit hero = ResolveById(id);
+            if (hero != null) Select(hero);
+        }
+
+        /// <summary>按 HeroId 查英雄；表里没有则返回 null（不打印，调用方自己决定要不要处理）。</summary>
+        private HeroUnit ResolveById(HeroId id)
+        {
             for (int i = 0; i < _heroes.Length; i++)
             {
                 HeroUnit hero = _heroes[i];
-                if (hero != null && hero.Id == id)
-                {
-                    Select(hero);
-                    return;
-                }
+                if (hero != null && hero.Id == id) return hero;
             }
+
+            return null;
         }
 
         private int IndexOf(HeroUnit hero)
