@@ -53,13 +53,24 @@ namespace RTT.Gameplay.Units
         }
 
         /// <summary>
-        /// 解析射线落点。没有命中合法目标、或目标被 Obstacle 挡住时返回 false（<paramref name="context"/> 为 default）。
+        /// 解析射线落点。没有命中"当前技能可接受"的目标、或目标被 Obstacle 挡住时返回 false（<paramref name="context"/> 为 default）。
+        /// <para>
+        /// 先用 <see cref="SkillTargetRules"/> 过滤掉该技能不接受的目标类型，再按优先级挑选：
+        /// 避免扛尸点击草丛时被射线后方恰好路过的守卫 / 尸体（优先级更高）抢走目标，
+        /// 导致"明明指着草丛却报目标不合法"。
+        /// </para>
         /// <para>
         /// 射线用 <see cref="QueryTriggerInteraction.Collide"/>：草丛是 Trigger 体积，
         /// 用 Ignore 会让"把尸体藏进草丛"永远选不到草丛。
         /// </para>
         /// </summary>
-        public bool TryResolve(in Ray ray, float maxDistance, HeroId hero, SkillType skill, out SkillTargetContext context)
+        public bool TryResolve(
+            in Ray ray,
+            float maxDistance,
+            HeroId hero,
+            SkillType skill,
+            bool isCarryingCorpse,
+            out SkillTargetContext context)
         {
             context = default;
 
@@ -85,7 +96,11 @@ namespace RTT.Gameplay.Units
                 if (hit.collider == null) continue;
                 if (hit.distance >= obstacleDistance) continue;
 
-                int priority = PriorityOf(hit.collider.gameObject.layer);
+                SkillTargetKind kind = KindOf(hit.collider.gameObject.layer);
+                if (kind == SkillTargetKind.None) continue;
+                if (!SkillTargetRules.Accepts(skill, kind, isCarryingCorpse)) continue;
+
+                int priority = PriorityOf(kind);
                 if (priority < 0) continue;
 
                 if (priority < bestPriority) continue;
@@ -99,10 +114,10 @@ namespace RTT.Gameplay.Units
             if (bestIndex < 0) return false;
 
             RaycastHit best = _hits[bestIndex];
-            SkillTargetKind kind = KindOf(best.collider.gameObject.layer);
-            int guardId = kind == SkillTargetKind.Enemy ? ResolveGuardId(best.collider) : GuardIds.None;
+            SkillTargetKind bestKind = KindOf(best.collider.gameObject.layer);
+            int guardId = bestKind == SkillTargetKind.Enemy ? ResolveGuardId(best.collider) : GuardIds.None;
 
-            context = new SkillTargetContext(hero, skill, kind, best.point, guardId, best.collider);
+            context = new SkillTargetContext(hero, skill, bestKind, best.point, guardId, best.collider);
             return true;
         }
 
@@ -119,9 +134,9 @@ namespace RTT.Gameplay.Units
             return SkillTargetKind.None;
         }
 
-        private static int PriorityOf(int layer)
+        private static int PriorityOf(SkillTargetKind kind)
         {
-            switch (KindOf(layer))
+            switch (kind)
             {
                 case SkillTargetKind.Enemy:
                 case SkillTargetKind.Corpse:

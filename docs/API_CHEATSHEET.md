@@ -131,7 +131,7 @@ SkillTargetingState（static）: IsActive | IsPointerConsumedThisFrame
                                Enter() | Exit() | ConsumePointerThisFrame()
 SkillTargetResolver: ctor() → Initialize()（必须由宿主 Awake 调）
                      HasValidMask | Reset()
-                     TryResolve(in Ray ray, float maxDistance, HeroId, SkillType, out SkillTargetContext)
+                     TryResolve(in Ray ray, float maxDistance, HeroId, SkillType, bool isCarryingCorpse, out SkillTargetContext)
 SkillTargetingController: IsTargeting | ActiveSkill | CurrentTarget
                           event Action<SkillTargetContext> TargetConfirmed
 ```

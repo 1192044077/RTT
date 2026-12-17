@@ -53,6 +53,7 @@ namespace RTT.Presentation
             if (material == null) return null;
 
             material.name = dashed ? "PresentationDashedLine" : "PresentationLine";
+            WhiteBoxVisuals.SetTwoSided(material);
             if (!dashed) return material;
 
             Texture2D texture = DashTexture;

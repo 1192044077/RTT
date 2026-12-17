@@ -269,8 +269,11 @@ namespace RTT.Gameplay.Units
 
         private void UpdateHoverTarget()
         {
+            bool isCarrying = _carryState != null && _carryState.IsCarrying;
+
             if (!_input.HasPointerRay ||
-                !_resolver.TryResolve(_input.PointerRay, _rayLength, _hero.Id, _activeSkill, out SkillTargetContext target) ||
+                !_resolver.TryResolve(
+                    _input.PointerRay, _rayLength, _hero.Id, _activeSkill, isCarrying, out SkillTargetContext target) ||
                 !IsTargetKindAccepted(target.Kind))
             {
                 _currentTarget = default;

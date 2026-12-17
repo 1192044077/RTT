@@ -10,6 +10,10 @@ namespace RTT.Presentation
     /// </summary>
     internal static class WhiteBoxVisuals
     {
+        // Resources 下的自有着色器会随包体必进构建；Shader.Find 的 URP/Unlit 会被构建剥离。
+        private const string ResourceShaderName = "WhiteBoxUnlit";
+        private const int CullOff = 0;
+
         private static Shader _unlitShader;
         private static bool _shaderWarned;
 
@@ -19,7 +23,9 @@ namespace RTT.Presentation
             {
                 if (_unlitShader != null) return _unlitShader;
 
-                _unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
+                _unlitShader = Resources.Load<Shader>(ResourceShaderName);
+                if (_unlitShader == null) _unlitShader = Shader.Find("RTT/WhiteBoxUnlit");
+                if (_unlitShader == null) _unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
                 if (_unlitShader == null) _unlitShader = Shader.Find("Unlit/Color");
                 if (_unlitShader == null) _unlitShader = Shader.Find("Standard");
 
@@ -47,6 +53,13 @@ namespace RTT.Presentation
             SetTransparent(material, true);
             SetColor(material, color);
             return material;
+        }
+
+        /// <summary>线 / 圆环是单面展开的四边形，渲染时关闭背面剔除避免从背面看消失。</summary>
+        internal static void SetTwoSided(Material material)
+        {
+            if (material == null || !material.HasProperty("_Cull")) return;
+            material.SetFloat("_Cull", CullOff);
         }
 
         /// <summary>在"不透明 / 透明"之间切换材质。切换只发生在状态边沿，不是每帧。</summary>
