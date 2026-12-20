@@ -22,5 +22,6 @@ MonoBehaviour:
   _pitchAngle: 45
   _boundsMinXZ: {x: -28, y: -18}
   _boundsMaxXZ: {x: 20, y: 18}
-  _edgeInset: 2
+  _edgeInset: 3
+  _openingOffsetX: 3
   _focusSmoothTime: 0.18
