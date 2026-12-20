@@ -1,4 +1,6 @@
-# LEVEL_COURTYARD_BUILD.md — 3 区庭院关卡搭建规范与调参基准
+# LEVEL_COURTYARD_BUILD.md — 4 区庭院关卡搭建规范与调参基准
+
+> 正式场景为 `Level_Courtyard_4Zone.scene`（4 区、10 名守卫）。原三区布局与坐标保留作搭建参考，验收以第 9 节及正式场景为准。
 
 > 目标：从出生点到撤离点 **一镜到底 90–150 秒**，全程无寻路死角、无穿墙视野。
 > 本文只讲「怎么摆、调多少」，不含代码改动。所有数值以当前工程实际字段为准。
@@ -200,7 +202,7 @@ Level_Courtyard (空物体, 位置 0,0,0)
 ## 4. GuardPerceptionConfigSO 调参基准
 
 **已落地**：新建 `Assets/_Project/Data/Courtyard_GuardPerception.asset`（保留 `DefaultGuardPerceptionConfig` 做对照），
-6 名守卫的 `VisionSensor._config` 统一指向它。下表「建议」列即该资产当前的实际值。
+10 名守卫的 `VisionSensor._config` 统一指向它。下表「建议」列即该资产当前的实际值。
 
 | 字段 | 当前 | 建议 | 理由 |
 |---|---|---|---|
@@ -299,7 +301,7 @@ Level_Courtyard (空物体, 位置 0,0,0)
 | Min Region Area | 2 | 低于此的碎块会被丢掉，避免"视觉上能过但点不进去" |
 
 **烘焙后必做的 3 个动作**：
-1. Scene 视图开 Navigation 面板 → 目视检查：**三个区 + 两条走廊连成一片蓝色**，没有孤岛；
+1. Scene 视图开 Navigation 面板 → 目视检查：**四个区与连接通道连成一片蓝色**，没有孤岛；
 2. 手动点一下每个草丛中心、每个门洞、撤离区中心 —— 点不进去就是死角，先补几何再调参；
 3. `HeroMotor` / `GuardController` 都需要 `agent.isOnNavMesh`；如果 Console 出 `不在 NavMesh 上`，说明对象被摆到了烘焙范围外或墙里。
 
@@ -368,20 +370,20 @@ Level_Courtyard (空物体, 位置 0,0,0)
 
 ## 9. 验收自查（逐项打勾）
 
-- [ ] 跑过 `Tools > RTT > 关卡 > 1. 关卡自检`，错误为 0（层分配 / 组件齐套 / NavMesh 连通 / 关卡引用）
-- [ ] NavMesh 三个区 + 两条走廊连成一片，无孤岛、无碎块
-- [ ] 出生点不在任何视野锥内；A/B/C 每个门洞点得进去
+- [ ] 跑过 `Tools > RTT > 关卡 > 1b. 关卡自检（静默输出 Console）`，错误和警告均为 0（层分配 / 组件齐套 / NavMesh 连通 / 关卡引用）
+- [ ] NavMesh 四个区与连接通道连成一片，无孤岛、无碎块
+- [ ] 出生点不在任何视野锥内；A/B/C/D 每个门洞点得进去
 - [ ] 草丛未参与烘焙（`Include Layers` 未勾 Bush），且草丛中心点可以走进去
 - [ ] 全部墙体/木箱/灯笼在 Obstacle 层，地面在 Ground 层，草丛在 Bush 层
-- [ ] 6 名守卫都挂了 VisionSensor + HearingSensor + GuardController + CorpseInteractable
+- [ ] 10 名守卫都挂了 VisionSensor + HearingSensor + GuardController + CorpseInteractable
 - [ ] 2 名英雄都挂了 HeroHealth（`Tools > RTT > 关卡 > 0.` 一键挂载）
 - [ ] `LevelTargetMarker` 挂在红衣守卫上，`LevelFlowController` 两个引用已连
-- [ ] `ExtractionZone` 的 BoxCollider 勾了 Is Trigger，位置覆盖撤离门
+- [ ] `ExtractionZone` 在 Ignore Raycast 层，BoxCollider 勾了 Is Trigger，位置覆盖撤离门
 - [ ] 隔墙投石，另一区守卫无反应（听觉防穿墙）
 - [ ] 隔墙站位，守卫警戒值保持 0（视野防穿墙）
 - [ ] 站着进草丛会被发现；蹲下后警戒值才停止上涨（隐身靠蹲伏，不靠草丛挡视线）
 - [ ] 草丛内能看到自己人的青蓝剪影（X-Ray 遮挡掩码含 Bush）
-- [ ] 跑通一遍：A 引诱藏尸 → B 影子双杀 → C 击杀目标 → 双人撤离 → 胜利面板
+- [ ] 跑通一遍：A 引诱藏尸 → B 绕过瞭望守卫 → C 影子双杀 → D 击杀目标 → 双人撤离 → 胜利面板
 - [ ] 通关计时落在 90–150s
 
 ---
@@ -406,8 +408,8 @@ Level_Courtyard (空物体, 位置 0,0,0)
 
 | 组件 | 字段 | 换成 |
 |---|---|---|
-| `VisionSensor`（6 名守卫） | `_config` | `Courtyard_GuardPerception` |
-| `GuardController`（6 名守卫） | `_config` | `Courtyard_GuardConfig` |
+| `VisionSensor`（10 名守卫） | `_config` | `Courtyard_GuardPerception` |
+| `GuardController`（10 名守卫） | `_config` | `Courtyard_GuardConfig` |
 | `RtsCameraController`（CameraRig） | `_config` | `Courtyard_CameraConfig` |
 | `HeroUnit`（Hero_Blade） | `_config` | `Courtyard_HeroConfig_Blade` |
 | `HeroUnit`（Hero_Crow） | `_config` | `Courtyard_HeroConfig_Crow` |

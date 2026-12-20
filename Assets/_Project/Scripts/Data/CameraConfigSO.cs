@@ -66,11 +66,15 @@ namespace RTT.Data
         private float _edgeInset = 2f;
 
         [Header("回中")]
+        [SerializeField, Tooltip("开局焦点相对双英雄中点的向东偏移（米）。")]
+        private float _openingOffsetX = 3f;
+
         [SerializeField]
         [Min(0.01f)]
         [Tooltip("双击数字键把镜头拉回英雄时的平滑时长，秒。0.01 约等于瞬间切过去，0.3 以上会明显拖尾。")]
         private float _focusSmoothTime = 0.18f;
 
+        public float OpeningOffsetX => _openingOffsetX;
         public float PanSpeed => _panSpeed;
         public float ZoomSensitivity => _zoomSensitivity;
         public float MinDistance => _minDistance;

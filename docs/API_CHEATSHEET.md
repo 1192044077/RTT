@@ -67,11 +67,11 @@ CorpseRegistry        : Capacity=8 / Count / Get(int) / Register / Unregister / 
 ## 1. Data（`RTT.Data`，全部 `ScriptableObject`，只读属性）
 
 ```
-CameraConfigSO : PanSpeed 18 | ZoomSensitivity 2.5 | MinDistance 10 | MaxDistance 30
+CameraConfigSO : OpeningOffsetX 3（开局双英雄中点向东偏移，米） | PanSpeed 18 | ZoomSensitivity 2.5 | MinDistance 10 | MaxDistance 30
                  DefaultDistance 18 | ZoomSmoothTime 0.12 | DragRotateDegreesPerPixel 0.25
                  PitchAngle 45 | BoundsMinXZ | BoundsMaxXZ | EdgeInset(视点内缩,默认2)
                  FocusSmoothTime(双击回中平滑,默认0.18) | BoundsXZ(Rect) | ClampRectXZ(Rect,已内缩) | ClampToBounds(Vector3)
-RtsCameraController : CurrentYaw | CurrentDistance | Config | IsFocusing | FocusOn(Vector3) | CancelFocus()
+RtsCameraController : CurrentYaw | CurrentDistance | Config | IsFocusing | FocusOn(Vector3) | CancelFocus() | SnapTo(Vector3)（取消回中，立即夹取 XZ，保留 Y）
 HeroConfigSO   : Id | WalkSpeed | CrouchSpeed | SprintSpeed | TurnAngularSpeed
                  DoubleClickWindow 0.3 | DoubleClickMaxDistance 0.5 | SprintNoiseRadius
                  Skills(SkillConfigSO[]) | TryGetSkill(SkillType, out SkillConfigSO)
@@ -309,7 +309,7 @@ ObjectiveHud      : 右上角目标栏（阶段文案 / 副提示 / 击杀数 / 
 SettlementPanel   : 模态结算弹窗（胜负标题 / 耗时 / 击杀数 / 零警戒徽章 / 失败阵亡英雄 / 快速重试按钮）
                   订阅 LevelEndedEvent；按钮 → LevelFlowController.RestartLevel()
                   Awake 后 Canvas.enabled = false，弹窗前不渲染也不吃点击
-ObjectiveWorldMarker : 红衣头上红色菱形 + 垂线，LateUpdate 朝相机 billboard；阶段 2 自动隐藏
+ObjectiveWorldMarker : 红衣目标脚下红色呼吸光圈；阶段 2 自动隐藏
 ExtractionHighlight  : 撤离区贴地绿环（半径取自 ExtractionZone 的 BoxCollider），阶段 2 亮起 + 呼吸
 HeroHealthPips    : 卡片右上两枚心形（满血红 / 失去暗灰，同一张 UiSprites.Heart 染色），订阅 HeroDamagedEvent 刷新
 内部基建：UiKit（Canvas/圆角面板/文字/按钮）、UiSprites（圆角 / 圆形 SDF + 心形隐函数 3×3 超采样，进程内共享）、
@@ -423,3 +423,7 @@ CameraJuice（挂 CameraRig / Main Camera / 任意空物体都行：逐级兜底
   所有补间 .SetUpdate(true)：结算 timeScale=0 / 影子模式 0.35 下依然走真实时间
 ```
 
+
+### 编辑器关卡自检（RTT.EditorTools）
+
+`LevelSelfCheckMenu.RunSilent() → LevelCheckResult` 输出 Console 汇总并返回 Errors、Warnings、Notes。菜单 1b 静默运行，菜单 1 另显示结果弹窗。

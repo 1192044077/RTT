@@ -22,6 +22,20 @@ namespace RTT.EditorTools
         [MenuItem("Tools/RTT/关卡/1. 关卡自检（层·组件·NavMesh）", priority = 11)]
         public static void Run()
         {
+            var result = RunSilent();
+            EditorUtility.DisplayDialog(
+                "关卡自检",
+                result.Errors.Count == 0 && result.Warnings.Count == 0
+                    ? "全部通过：层分配、组件、NavMesh、关卡引用都没有问题。"
+                    : $"错误 {result.Errors.Count} 条、警告 {result.Warnings.Count} 条。\n详见 Console。",
+                "知道了");
+        }
+
+        [MenuItem("Tools/RTT/关卡/1b. 关卡自检（静默输出 Console）", priority = 12)]
+        private static void RunSilentMenu() => RunSilent();
+
+        public static LevelCheckResult RunSilent()
+        {
             var result = new LevelCheckResult();
 
             LevelCheckActors.Run(result);
@@ -38,12 +52,7 @@ namespace RTT.EditorTools
             else if (result.Warnings.Count > 0) Debug.LogWarning(text);
             else Debug.Log(text);
 
-            EditorUtility.DisplayDialog(
-                "关卡自检",
-                result.Errors.Count == 0 && result.Warnings.Count == 0
-                    ? "全部通过：层分配、组件、NavMesh、关卡引用都没有问题。"
-                    : $"错误 {result.Errors.Count} 条、警告 {result.Warnings.Count} 条。\n详见 Console。",
-                "知道了");
+            return result;
         }
 
         private static void AppendBlock(StringBuilder builder, string title, List<string> items)

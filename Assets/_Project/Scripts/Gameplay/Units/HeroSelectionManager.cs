@@ -21,19 +21,16 @@ namespace RTT.Gameplay.Units
     [DisallowMultipleComponent]
     public sealed class HeroSelectionManager : MonoBehaviour
     {
-        [Header("输入")]
-        [SerializeField]
+        [Header("输入"), SerializeField]
         [Tooltip("输入来源，留空时在 Awake 中从场景查找一次。")]
         private PlayerInput _input;
 
-        [Header("英雄")]
-        [SerializeField]
+        [Header("英雄"), SerializeField]
         [Tooltip("场景中的全部英雄，顺序不作要求（Tab 按此顺序轮切）。")]
         private HeroUnit[] _heroes = new HeroUnit[HeroIds.Count];
 
-        [Header("镜头")]
-        [SerializeField]
-        [Tooltip("双击数字键时把镜头拉回该英雄。留空时在 Awake 中从场景查找一次（找不到就只是不回中，不影响选中）。")]
+        [Header("镜头"), SerializeField]
+        [Tooltip("开局对焦双英雄，双击数字键回中。留空时在 Awake 查找一次。")]
         private RtsCameraController _camera;
 
         private HeroUnit _current;
@@ -65,9 +62,16 @@ namespace RTT.Gameplay.Units
 
         private void Start()
         {
-            // 初始广播：Previous 与 Current 相同，语义是"初始化"而不是"切换"。
-            // 表现层在 OnEnable 订阅（早于 Start），没有这一条就得不到初始选中状态。
+            // Start 广播初始选中，确保表现层已在 OnEnable 订阅。
             _current = _heroes[0];
+            if (_current == null || !_current.isActiveAndEnabled) return;
+            if (_camera != null && _camera.isActiveAndEnabled && _camera.Config != null)
+            {
+                Vector3 center = _current.transform.position;
+                if (_heroes.Length > 1 && _heroes[1] != null && _heroes[1].isActiveAndEnabled)
+                    center = Vector3.Lerp(center, _heroes[1].transform.position, 0.5f);
+                _camera.SnapTo(center + Vector3.right * _camera.Config.OpeningOffsetX);
+            }
             EventBus.Publish(new HeroSwitchedEvent(_current.Id, _current.Id));
             GameLog.Verbose($"[HeroSelection] 初始选中：{_current.Id}");
         }

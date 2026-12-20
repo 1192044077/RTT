@@ -14,10 +14,6 @@ namespace RTT.Gameplay.Cameras
     /// </code>
     /// 俯仰角由 Rig 承担，子相机必须保持 identity，否则会与配置中的 pitch 叠加造成画面翻转。
     /// </para>
-    /// <para>
-    /// 性能约束：Update 中不调用 Camera.main / Find* / GetComponent* / LINQ，不产生任何托管分配。
-    /// 时间源使用 unscaledDeltaTime，使它在影子模式慢动作下依然跟手。
-    /// </para>
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class RtsCameraController : MonoBehaviour
@@ -124,9 +120,15 @@ namespace RTT.Gameplay.Cameras
         }
 
         /// <summary>放弃正在进行的回中（结算、切关等外部时机可主动调用）。</summary>
-        public void CancelFocus()
+        public void CancelFocus() => _focus.Cancel();
+
+        public void SnapTo(Vector3 worldPoint)
         {
-            _focus.Cancel();
+            if (_config == null || _cameraTransform == null) return;
+            CancelFocus();
+            worldPoint.y = transform.position.y;
+            transform.position = worldPoint;
+            ApplyTransform(); // 同时执行 ClampToBounds。
         }
 
         /// <summary>本帧是否由回中接管了位置；接管时不要再叠加 WASD 平移，两者会互相打架。</summary>

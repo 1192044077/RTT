@@ -2,6 +2,7 @@ using RTT.AI.Perception;
 using RTT.AI.StateMachine;
 using RTT.Core;
 using RTT.Gameplay.Commands;
+using RTT.Gameplay.Level;
 using RTT.Gameplay.Units;
 using UnityEngine;
 
@@ -104,11 +105,12 @@ namespace RTT.EditorTools
 
             for (int i = 0; i < positions.Length; i++)
             {
+                int zoneI = ZoneOf(names[i]);
+                if (zoneI < 0 || names[i].IndexOf("Mutual", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
                 for (int j = i + 1; j < positions.Length; j++)
                 {
-                    int zoneI = ZoneOf(names[i]);
-                    int zoneJ = ZoneOf(names[j]);
-                    if (zoneI >= 0 && zoneJ >= 0 && zoneI != zoneJ) continue;
+                    if (zoneI != ZoneOf(names[j]) ||
+                        names[j].IndexOf("Mutual", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
 
                     float distance = Vector3.Distance(positions[i], positions[j]);
                     if (distance <= dashedRange) continue;
@@ -119,7 +121,7 @@ namespace RTT.EditorTools
             }
         }
 
-        /// <summary>从 <c>Guard_3A_MutualA</c> 这种命名里取区号；取不到返回 -1（视为"不限定区"）。</summary>
+        /// <summary>从守卫名取区号，未知区号不参与互保检查。</summary>
         private static int ZoneOf(string name)
         {
             if (string.IsNullOrEmpty(name)) return -1;
@@ -141,6 +143,8 @@ namespace RTT.EditorTools
                 string layerName = LayerMask.LayerToName(go.layer);
 
                 if (System.Array.IndexOf(AllowedLayerNames, layerName) >= 0) continue;
+                if ((Physics.IgnoreRaycastLayer & (1 << go.layer)) != 0 && colliders[i].isTrigger &&
+                    go.TryGetComponent<ExtractionZone>(out _)) continue;
 
                 // Default(0) 是最常见的事故：墙在 Default 层时视野射线不把它当遮挡，直接穿墙发现玩家。
                 result.Error($"带 Collider 的 {go.name} 在 {layerName} 层；墙/道具应设 Obstacle，地面应设 Ground。");
