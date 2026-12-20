@@ -1,0 +1,13 @@
+{
+    "name": "RTT.Tests.EditMode",
+    "rootNamespace": "RTT.Tests.EditMode",
+    "references": [
+        "RTT.Core",
+        "RTT.Data",
+        "RTT.Gameplay",
+        "RTT.AI"
+    ],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"],
+    "autoReferenced": false
+}

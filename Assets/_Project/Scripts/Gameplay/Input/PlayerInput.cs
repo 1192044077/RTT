@@ -51,6 +51,7 @@ namespace RTT.Gameplay.Inputs
         /// <summary>本帧是否按下 R（重载关卡）。刻意不受锁输入影响，否则失败后就只能退出 Play 模式。</summary>
         public bool RestartPressed => _restartPressed;
         public bool ToggleHelpPressed { get; private set; }
+        public bool ToggleDebugOverlayPressed { get; private set; }
         internal bool ResumePressed => _locked && _cancelPressed;
 
         /// <summary>输入是否已被锁（关卡结算 / 暂停）。</summary>
@@ -212,6 +213,7 @@ namespace RTT.Gameplay.Inputs
             _toggleStancePressed = Input.GetKeyDown(KeyCode.C);
             _cancelPressed = Input.GetKeyDown(KeyCode.Escape);
             ToggleHelpPressed = !_locked && Input.GetKeyDown(KeyCode.H);
+            ToggleDebugOverlayPressed = Input.GetKeyDown(KeyCode.F3);
 
             // 影子模式：Shift 开关、Enter 同步。左右 Shift / 主键盘与小键盘 Enter 都认，
             // 免得玩家按了另一半键盘以为功能坏了。

@@ -15,7 +15,7 @@ namespace RTT.EditorTools
         internal const string MainScene = "Assets/_Project/Scenes/Level_Courtyard_4Zone.scene";
         internal const string OutputDir = "Build/Windows";
         internal const string ExeName = "RTT.exe";
-        internal const string ReleaseVersion = "0.1.0";
+        internal const string ReleaseVersion = "0.2.0";
 
         [MenuItem("Tools/RTT/发布/打包 Windows 64 位", priority = 100)]
         public static void BuildWindows64()

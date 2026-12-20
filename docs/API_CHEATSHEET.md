@@ -100,6 +100,7 @@ PlayerInput（[DefaultExecutionOrder(-100)]，唯一读 Input 的地方）
   CyclePressed | PrimaryPressed | SecondaryPressed | ToggleStancePressed
   SkillSlotPressed(int, Q=0/E=1) | CancelPressed | PointerRay | HasPointerRay
   ToggleShadowPressed(Shift) | ConfirmPressed(Enter) | ToggleHelpPressed(H)
+  ToggleDebugOverlayPressed(F3，暂停和结算时也可开关)
 ```
 键位：WASD 平移 / 滚轮缩放 / 中键拖拽旋转 / 1、2、Tab 选人 / 左键确认 / 右键下令 / C 姿态 / Q、E 技能 / Esc 取消 / Shift 影子模式 / Enter 同步执行。
 
@@ -318,6 +319,8 @@ SettlementPanel   : 模态结算弹窗（胜负标题 / 耗时 / 击杀数 / 零
                   Awake 后 Canvas.enabled = false，弹窗前不渲染也不吃点击
 ObjectiveWorldMarker : 红衣目标脚下红色呼吸光圈；阶段 2 自动隐藏
 ControlsHintBar : H 折叠或展开，暂停或结算时隐藏
+DebugOverlayHud : F3 开关，默认隐藏。每 0.25 秒按未缩放时间显示 FPS、平均帧耗、时间倍率、待命数、守卫四态与英雄姿态/隐身。
+                  初始化读取场景快照，订阅 GuardStateChanged / GuardKilled / StanceChanged / HeroStealthChanged，按守卫 ID 去重。
 PauseMenuPanel : 监听 PauseToggledEvent，按钮发布 PauseMenuRequestedEvent，由 PauseController 响应
 OffscreenObjectiveIndicator : 屏外显示目标或撤离点方向，以及当前英雄到该点的水平直线距离；进入画面或结算后隐藏
 ExtractionHighlight  : 撤离区贴地绿环（半径取自 ExtractionZone 的 BoxCollider），阶段 2 亮起 + 呼吸
