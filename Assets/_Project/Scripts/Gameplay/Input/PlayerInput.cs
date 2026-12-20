@@ -50,6 +50,8 @@ namespace RTT.Gameplay.Inputs
 
         /// <summary>本帧是否按下 R（重载关卡）。刻意不受锁输入影响，否则失败后就只能退出 Play 模式。</summary>
         public bool RestartPressed => _restartPressed;
+        public bool ToggleHelpPressed { get; private set; }
+        internal bool ResumePressed => _locked && _cancelPressed;
 
         /// <summary>输入是否已被锁（关卡结算 / 暂停）。</summary>
         public bool IsLocked => _locked;
@@ -111,15 +113,9 @@ namespace RTT.Gameplay.Inputs
             _levelEndedSub = EventBus.Subscribe<LevelEndedEvent>(OnLevelEnded);
         }
 
-        private void OnDisable()
-        {
-            _levelEndedSub.Dispose();
-        }
+        private void OnDisable() => _levelEndedSub.Dispose();
 
-        private void OnLevelEnded(LevelEndedEvent evt)
-        {
-            _locked = true;
-        }
+        private void OnLevelEnded(LevelEndedEvent evt) => _locked = true;
 
         /// <summary>手动设置输入锁（供 UI 面板在显示期间复用，避免面板上还能点地面）。</summary>
         public void SetInputLocked(bool locked)
@@ -203,7 +199,7 @@ namespace RTT.Gameplay.Inputs
             if (Input.GetKeyDown(KeyCode.Alpha1)) _selectSlot = 0;
             else if (Input.GetKeyDown(KeyCode.Alpha2)) _selectSlot = 1;
 
-            DetectSlotDoubleClick();
+            if (!_locked) DetectSlotDoubleClick();
 
             // Q / E 是技能槽位，不是技能本身：具体哪个技能由英雄配置的技能列表顺序决定。
             _skillSlotPressed = -1;
@@ -215,6 +211,7 @@ namespace RTT.Gameplay.Inputs
             _secondaryPressed = Input.GetMouseButtonDown(1);
             _toggleStancePressed = Input.GetKeyDown(KeyCode.C);
             _cancelPressed = Input.GetKeyDown(KeyCode.Escape);
+            ToggleHelpPressed = !_locked && Input.GetKeyDown(KeyCode.H);
 
             // 影子模式：Shift 开关、Enter 同步。左右 Shift / 主键盘与小键盘 Enter 都认，
             // 免得玩家按了另一半键盘以为功能坏了。

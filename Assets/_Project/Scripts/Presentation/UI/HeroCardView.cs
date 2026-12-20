@@ -19,8 +19,8 @@ namespace RTT.Presentation
     {
         private const float CardWidth = 304f;
         private const float CardHeight = 152f;
-        private const float SlotSize = 64f;
-        private const float SlotGap = 14f;
+        private const float SlotSize = 90f;
+        private const float SlotGap = 12f;
         private const float Padding = 16f;
 
         // 技能槽与冷却遮罩的配色是纯视觉常量，不值得开成 Inspector 字段。
@@ -39,7 +39,10 @@ namespace RTT.Presentation
         private readonly Image _frame;
         private readonly Outline _outline;
         private readonly Text _stanceText;
-        private readonly RectTransform _stanceIcon;
+        private readonly UiSkillIcons _icons;
+        private readonly Image[] _borders = new Image[2];
+        private int _aimed = -1;
+        private static readonly Color IdleBorder = new Color32(88, 111, 134, 255);
         private readonly Image _stanceIconImage;
 
         private readonly Text[] _slotNames = new Text[2];
@@ -57,8 +60,9 @@ namespace RTT.Presentation
         /// <summary>卡片根节点，供宿主排布位置。</summary>
         internal RectTransform Rect => _frame.rectTransform;
 
-        internal HeroCardView(RectTransform parent, HeroUnit hero, Color cardColor, Color activeColor, Color textColor)
+        internal HeroCardView(RectTransform parent, HeroUnit hero, UiSkillIcons icons, Color cardColor, Color activeColor, Color textColor)
         {
+            _icons = icons;
             _heroId = hero.Id;
             _cardColor = cardColor;
             _activeColor = activeColor;
@@ -86,13 +90,10 @@ namespace RTT.Presentation
                 22, textColor, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.Place(nameText.rectTransform, new Vector2(0f, 1f), new Vector2(Padding, -Padding), new Vector2(190f, 30f));
 
-            _stanceIcon = UiKit.CreateImage("StanceIcon", frame.transform, Color.white, UiSprites.Rounded, sliced: true).rectTransform;
-            _stanceIconImage = _stanceIcon.GetComponent<Image>();
-            UiKit.Place(_stanceIcon, new Vector2(1f, 0f), new Vector2(-92f, 18f), new Vector2(14f, 30f));
-
-            _stanceText = UiKit.CreateText(
-                "Stance", frame.transform, "站立", 15, _dimColor, TextAnchor.MiddleRight);
-            UiKit.Place(_stanceText.rectTransform, new Vector2(1f, 0f), new Vector2(-Padding, 18f), new Vector2(62f, 30f));
+            _stanceIconImage = UiKit.CreateImage("StanceIcon", frame.transform, textColor, icons.Stance(false), false);
+            UiKit.Place(_stanceIconImage.rectTransform, Vector2.right, new Vector2(-26, 44), new Vector2(48, 48));
+            _stanceText = UiKit.CreateText("Stance", frame.transform, "站立", 19, textColor, TextAnchor.MiddleCenter);
+            UiKit.Place(_stanceText.rectTransform, Vector2.right, new Vector2(-16, 18), new Vector2(68, 24));
 
             for (int i = 0; i < SlotKeyLabels.Length; i++)
             {
@@ -116,15 +117,14 @@ namespace RTT.Presentation
             _outline.effectColor = selected ? accent : Color.clear;
         }
 
-        /// <summary>姿态图标：站着画细高条，蹲下画矮宽条——用形状表达姿态，比再找一套图标省钱也更直观。</summary>
         internal void SetStance(StanceType stance)
         {
             bool crouching = stance == StanceType.Crouching;
 
-            _stanceIcon.sizeDelta = crouching ? new Vector2(30f, 12f) : new Vector2(14f, 30f);
+            _stanceIconImage.sprite = _icons.Stance(crouching);
             _stanceIconImage.color = crouching ? new Color(0.55f, 0.86f, 0.96f, 1f) : new Color(0.92f, 0.92f, 0.92f, 1f);
             _stanceText.text = crouching ? "蹲伏" : "站立";
-            _stanceText.color = crouching ? new Color(0.55f, 0.86f, 0.96f, 1f) : _dimColor;
+            _stanceText.color = crouching ? new Color(0.55f, 0.86f, 0.96f, 1f) : _textColor;
         }
 
         /// <summary>每帧从冷却表同步两个技能槽（遮罩比例 + 剩余整秒）。</summary>
@@ -152,17 +152,21 @@ namespace RTT.Presentation
 
         private void BuildSlot(Transform parent, int index, Vector2 position)
         {
-            Image slot = UiKit.CreateImage($"Slot_{SlotKeyLabels[index]}", parent, SlotBackground, UiSprites.Rounded, sliced: true);
-            UiKit.Place(slot.rectTransform, Vector2.zero, position, new Vector2(SlotSize, SlotSize));
+            Image border = UiKit.CreateImage($"Slot_{SlotKeyLabels[index]}", parent, IdleBorder, UiSprites.Rounded, true);
+            UiKit.Place(border.rectTransform, Vector2.zero, position, Vector2.one * SlotSize);
+            _borders[index] = border;
+            Image slot = UiKit.CreateImage("Face", border.transform, SlotBackground, UiSprites.Rounded, true);
+            slot.rectTransform.sizeDelta = Vector2.one * (SlotSize - 6);
+            var icon = UiKit.CreateImage("Icon", slot.transform, _textColor, _icons.Skill(_skills[index]), false);
+            icon.enabled = icon.sprite != null;
+            UiKit.Place(icon.rectTransform, Vector2.zero, new Vector2(27, 28), Vector2.one * 51);
 
-            Text key = UiKit.CreateText(
-                "Key", slot.transform, SlotKeyLabels[index], 13,
-                new Color(0.62f, 0.68f, 0.74f, 1f), TextAnchor.UpperLeft);
-            UiKit.Place(key.rectTransform, new Vector2(0f, 1f), new Vector2(6f, -4f), new Vector2(20f, 18f));
-
-            Text label = UiKit.CreateText(
-                "Skill", slot.transform, SkillShortName(_skills[index]), 13, _textColor, TextAnchor.LowerLeft);
-            UiKit.Place(label.rectTransform, Vector2.zero, new Vector2(6f, 5f), new Vector2(SlotSize - 10f, 18f));
+            Text key = UiKit.CreateText("Key", slot.transform, SlotKeyLabels[index], 22,
+                new Color32(116, 220, 255, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiKit.Place(key.rectTransform, Vector2.up, new Vector2(2, -3), new Vector2(25, 28));
+            Text label = UiKit.CreateText("Skill", slot.transform, SkillShortName(_skills[index]), 20,
+                _textColor, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiKit.Place(label.rectTransform, Vector2.zero, new Vector2(0, 2), new Vector2(84, 25));
             _slotNames[index] = label;
 
             // 冷却遮罩：圆形贴图 + Radial360 扇形填充，fillAmount = 剩余 / 总时长。
@@ -178,10 +182,23 @@ namespace RTT.Presentation
             _slotMasks[index] = mask;
 
             Text timer = UiKit.CreateText(
-                "Timer", slot.transform, string.Empty, 20, CoolingAccent, TextAnchor.MiddleCenter, FontStyle.Bold);
+                "Timer", slot.transform, string.Empty, 29, CoolingAccent, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiKit.Place(timer.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(SlotSize, SlotSize));
             timer.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             _slotTimers[index] = timer;
+        }
+
+        internal void SetTargeting(SkillType skill)
+        {
+            if (_aimed >= 0) _borders[_aimed].color = IdleBorder;
+            _aimed = skill == SkillType.None ? -1 : System.Array.IndexOf(_skills, skill);
+        }
+
+        internal void Pulse(Color accent)
+        {
+            if (_aimed < 0) return;
+            float intensity = 0.75f + 0.25f * Mathf.Cos(Time.unscaledTime * 7f);
+            _borders[_aimed].color = Color.Lerp(IdleBorder, accent, intensity);
         }
 
         private void ApplyCooldown(int index, float remaining, float duration)

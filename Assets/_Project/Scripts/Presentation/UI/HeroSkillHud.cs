@@ -34,6 +34,8 @@ namespace RTT.Presentation
         [SerializeField] private Color _textColor = new Color(0.92f, 0.94f, 0.97f, 1f);
 
         private Canvas _canvas;
+        private UiSkillIcons _icons;
+        private EventSubscription<SkillTargetingChangedEvent> _targetingSubscription;
         private HeroCardView[] _cards;
         private HeroSkillCooldowns[] _cooldowns;
 
@@ -59,6 +61,7 @@ namespace RTT.Presentation
 
         private void OnEnable()
         {
+            _targetingSubscription = EventBus.Subscribe<SkillTargetingChangedEvent>(OnTargeting);
             _switchedSubscription = EventBus.Subscribe<HeroSwitchedEvent>(OnHeroSwitched);
             _stanceSubscription = EventBus.Subscribe<StanceChangedEvent>(OnStanceChanged);
             _cooldownSubscription = EventBus.Subscribe<SkillCooldownUpdatedEvent>(OnCooldownUpdated);
@@ -68,6 +71,9 @@ namespace RTT.Presentation
 
         private void OnDisable()
         {
+            _targetingSubscription.Dispose();
+            if (_cards != null)
+                foreach (var card in _cards) card?.SetTargeting(SkillType.None);
             _switchedSubscription.Dispose();
             _stanceSubscription.Dispose();
             _cooldownSubscription.Dispose();
@@ -89,7 +95,8 @@ namespace RTT.Presentation
 
             for (int i = 0; i < _cards.Length && i < _cooldowns.Length; i++)
             {
-                if (_cards[i] == null || _cooldowns[i] == null) continue;
+                if (_cards[i] == null) continue;
+                _cards[i].Pulse(_accentColor);
                 _cards[i].RefreshCooldowns(_cooldowns[i]);
             }
         }
@@ -97,6 +104,7 @@ namespace RTT.Presentation
         private void Build()
         {
             _canvas = UiKit.CreateCanvas("HeroSkillHud", 10);
+            _icons = new UiSkillIcons();
 
             RectTransform container = UiKit.CreateNode("Cards", _canvas.transform);
             UiKit.Place(container, Vector2.zero, new Vector2(24f, 24f), new Vector2(640f, 152f));
@@ -113,7 +121,7 @@ namespace RTT.Presentation
                 int index = (int)hero.Id;
                 if (index < 0 || index >= _cards.Length) continue;
 
-                var card = new HeroCardView(container, hero, _cardColor, _cardActiveColor, _textColor);
+                var card = new HeroCardView(container, hero, _icons, _cardColor, _cardActiveColor, _textColor);
                 UiKit.Place(card.Rect, Vector2.zero, new Vector2(index * 320f, 0f), new Vector2(304f, 152f));
 
                 _cards[index] = card;
@@ -136,7 +144,15 @@ namespace RTT.Presentation
 
         private void OnHeroSwitched(HeroSwitchedEvent evt)
         {
+            foreach (var card in _cards) card?.SetTargeting(SkillType.None);
             ApplySelection(evt.Current);
+        }
+
+        private void OnTargeting(SkillTargetingChangedEvent evt)
+        {
+            int index = (int)evt.Hero;
+            if (_cards == null || index < 0 || index >= _cards.Length) return;
+            _cards[index]?.SetTargeting(evt.IsTargeting ? evt.Skill : SkillType.None);
         }
 
         private void OnStanceChanged(StanceChangedEvent evt)
@@ -160,13 +176,17 @@ namespace RTT.Presentation
             _cards[index].SetHealth(evt.Current, evt.Max);
         }
 
-        private void OnLevelEnded(LevelEndedEvent evt)        {
+        private void OnLevelEnded(LevelEndedEvent evt)
+        {
+            foreach (var card in _cards) card?.SetTargeting(SkillType.None);
             // 结算后世界已冻结，HUD 留着只会跟弹窗抢视线。
             if (_canvas != null) _canvas.enabled = false;
         }
 
         private void OnDestroy()
         {
+            _targetingSubscription.Dispose();
+            _icons?.Dispose();
             // OnDisable 已退订，这里再退一次作双保险（Dispose 幂等）：关组件与销毁组件两条路都不会留悬挂订阅。
             _switchedSubscription.Dispose();
             _stanceSubscription.Dispose();

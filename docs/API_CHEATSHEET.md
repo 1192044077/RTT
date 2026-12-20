@@ -82,6 +82,7 @@ GuardPerceptionConfigSO : FieldAngleDegrees 70 | HalfFieldAngleDegrees | SolidRa
                  HearingPathLengthMultiplier 1.3 | AimWindupSeconds 0.65
                  AlertStandDownAwareness 25 | InvestigateLookSeconds 3.5
                  InvestigateLookSweepDegrees 60 | CorpseAwareness 50
+SkillFeedbackConfigSO : 投石弧高与时长、飞刀和刀光参数、环境音量与影子模式音高（Courtyard_SkillFeedback）
 SkillConfigSO  : Skill | CastRange | CooldownSeconds | WindupSeconds | NoiseRadius
                  RequiresLineOfSight | AimHeight(视线两端抬高,默认1.1m) | LosRecoveryTimeoutSeconds(默认2s,0=不重定位)
                  CarrySpeedMultiplier | CarryOffset | UsableWhileCarrying | IsSilent | IsConfigured
@@ -98,7 +99,7 @@ PlayerInput（[DefaultExecutionOrder(-100)]，唯一读 Input 的地方）
   MoveAxis(Vector2,已归一) | ZoomDelta | RotateDragDelta | SelectSlot(int) | SelectSlotDouble(int)
   CyclePressed | PrimaryPressed | SecondaryPressed | ToggleStancePressed
   SkillSlotPressed(int, Q=0/E=1) | CancelPressed | PointerRay | HasPointerRay
-  ToggleShadowPressed(Shift) | ConfirmPressed(Enter)
+  ToggleShadowPressed(Shift) | ConfirmPressed(Enter) | ToggleHelpPressed(H)
 ```
 键位：WASD 平移 / 滚轮缩放 / 中键拖拽旋转 / 1、2、Tab 选人 / 左键确认 / 右键下令 / C 姿态 / Q、E 技能 / Esc 取消 / Shift 影子模式 / Enter 同步执行。
 
@@ -217,6 +218,8 @@ CorpseInteractable : IsCorpse | Position | IsHidden | IsInvestigated | Transform
 `HeroSelectionFeedback` / `HeroBodyFeedback` / `MoveMarkerFeedback` / `VisionConeRenderer` /
 `GuardStatusPresenter` / `SoundPulseFeedback` — 均无对外 API，新功能只需**发事件**即可。
 
+`SkillActionVfx`（Feedback）复用投石、飞刀和暗杀特效。投石监听 CommandStarted / Finished 和 SoundEmitted，击杀监听 GuardKilled。使用缩放时间，结算时清理。
+
 > **红线**：角色本体材质**任何时候都不能切到 Transparent 队列**。`HeroBodyFeedback` 在接上模型动画后
 > 已停用「隐身淡出」（改由 X-Ray 剪影表现）；白盒时代的 `SetTransparent(true)` 会把
 > `material.renderQueue` 设成 3000，而剪影绘制是按 `RenderQueueRange` 过滤角色的，
@@ -261,6 +264,7 @@ SkillCooldownUpdatedEvent(Hero, Skill, Remaining, Duration) + Normalized/IsReady
 SkillTargetingChangedEvent(Hero, Skill, IsTargeting)
 
 ShadowModeToggledEvent(Enabled, TimeScale)
+PauseToggledEvent(IsPaused) | ToggleHelpEvent() | PauseMenuRequestedEvent(Action: Resume / Restart / Quit)
 ShadowCommandQueuedEvent(Hero, Skill, TargetPosition, TargetGuardId, ReplacesExisting)
 ShadowCommandClearedEvent(Hero, AllCleared)
 
@@ -284,11 +288,13 @@ LevelFlowController : Stage | HasEnded | TargetGuardId | RestartLevel()
   // 订阅 GuardKilledEvent（命中目标 → 阶段 2 + SetArmed(true)）、HeroKilledEvent（→ Defeat）、
   // GuardStateChangedEvent（记录 WasZeroAlert）；撤离阶段 Update 里读 AreAllHeroesInside → Victory。
   // 结算：广播 LevelEndedEvent 后 Time.timeScale = 0 冻结世界；Awake 里复位为 1 防跨场景残留。
-  // RestartLevel() 供胜利/失败面板按钮调用（临时可用 R 键，自己读 PlayerInput.RestartPressed）。
+  // RestartLevel() 由结算面板、暂停控制器调用；结算后由 LevelFlowController 处理 R。
+PauseController（-90）: 瞄准和影子模式优先处理 Esc；常规游玩按 Esc 暂停，R 重开。
+  // 暂停期间由 ResumePressed（程序集内）接收 Esc，LateUpdate 恢复原时间倍率和输入。
 
 PlayerInput（Phase 4 增补）
   RestartPressed(R，不受锁影响) | IsLocked | SetInputLocked(bool)
-  // 订阅 LevelEndedEvent → _locked = true；所有输入属性在"读取侧"门禁（非采样侧清空），
+  // 订阅 LevelEndedEvent → _locked = true；常规操作在读取侧门禁，
   // 这样结算发生在同帧中段时，本帧后续消费者也立刻读到空输入。
 ```
 
@@ -302,7 +308,8 @@ PlayerInput（Phase 4 增补）
 
 ```
 HeroSkillHud      : 左下角双英雄卡（选中高亮 / 站立蹲伏图标 / Q、E 技能槽 + Radial360 冷却遮罩 + 剩余秒数）
-                  订阅 HeroSwitchedEvent / StanceChangedEvent / SkillCooldownUpdatedEvent / LevelEndedEvent
+                  订阅 HeroSwitchedEvent / StanceChangedEvent / SkillCooldownUpdatedEvent / HeroDamagedEvent / LevelEndedEvent
+                  SkillTargetingChangedEvent 驱动瞄准槽边框脉冲，UiSkillIcons 为两张卡共享四个技能和两个姿态图标
                   每帧读 HeroSkillCooldowns.GetRemaining 画进度（事件是节流的，只有开始/结束两个时刻）
 ObjectiveHud      : 右上角目标栏（阶段文案 / 副提示 / 击杀数 / 影子模式 0.50x 徽标）
                   订阅 ObjectiveUpdatedEvent / GuardKilledEvent / ShadowModeToggledEvent / LevelEndedEvent
@@ -310,6 +317,9 @@ SettlementPanel   : 模态结算弹窗（胜负标题 / 耗时 / 击杀数 / 零
                   订阅 LevelEndedEvent；按钮 → LevelFlowController.RestartLevel()
                   Awake 后 Canvas.enabled = false，弹窗前不渲染也不吃点击
 ObjectiveWorldMarker : 红衣目标脚下红色呼吸光圈；阶段 2 自动隐藏
+ControlsHintBar : H 折叠或展开，暂停或结算时隐藏
+PauseMenuPanel : 监听 PauseToggledEvent，按钮发布 PauseMenuRequestedEvent，由 PauseController 响应
+OffscreenObjectiveIndicator : 屏外显示目标或撤离点方向，以及当前英雄到该点的水平直线距离；进入画面或结算后隐藏
 ExtractionHighlight  : 撤离区贴地绿环（半径取自 ExtractionZone 的 BoxCollider），阶段 2 亮起 + 呼吸
 HeroHealthPips    : 卡片右上两枚心形（满血红 / 失去暗灰，同一张 UiSprites.Heart 染色），订阅 HeroDamagedEvent 刷新
 内部基建：UiKit（Canvas/圆角面板/文字/按钮）、UiSprites（圆角 / 圆形 SDF + 心形隐函数 3×3 超采样，进程内共享）、
@@ -400,6 +410,9 @@ Editor：Tools/RTT/音频/{1. 创建或补全音频配置 (Data/AudioConfig.asse
   // 扫描 Assets/_Project/Audio 下全部 AudioClip，文件名归一化（去 _ - 空格、转小写）
   // 后含关键词即归类（暗杀/assassinate、石子/stone、同步执行/execute…），多变体全收进 Clips[]
   // 关键词表见 Assets/_Project/Audio/README.md
+AmbientAudioPlayer（PresentationJuice）使用独立循环音源，留空 Clip 时禁用。
+  ShadowModeToggledEvent 调整音量和音高，LevelEndedEvent 按未缩放时间淡出。
+
 AudioEventPlayer（挂任意空物体 + 拖 AudioConfigSO）
   GuardKilledEvent            → Killer==Blade 播暗杀 / 否则播飞刀命中（用事件世界坐标）
   CommandStartedEvent(RangedKill) → 飞刀出手（英雄锚点）

@@ -5708,6 +5708,7 @@ GameObject:
   - component: {fileID: 450539994}
   - component: {fileID: 450539993}
   - component: {fileID: 450539992}
+  - component: {fileID: 450539995}
   m_Layer: 0
   m_HasEditorInfo: 1
   m_Name: Feedback
@@ -5793,6 +5794,19 @@ MonoBehaviour:
   _alertColor: {r: 1, g: 0.28, b: 0.2, a: 1}
   _barTrackColor: {r: 0, g: 0, b: 0, a: 0.55}
   _logStateChanges: 0
+--- !u!114 &450539995
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 450539989}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29408f9e7afbe284eabc8733e724d8d7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _config: {fileID: 11400000, guid: ed9595a68fe97f84188e53cace99862b, type: 2}
 --- !u!1 &460413604
 GameObject:
   m_ObjectHideFlags: 0
@@ -7425,6 +7439,7 @@ GameObject:
   - component: {fileID: 572380995}
   - component: {fileID: 572380997}
   - component: {fileID: 572380996}
+  - component: {fileID: 572380998}
   m_Layer: 0
   m_HasEditorInfo: 1
   m_Name: PresentationJuice
@@ -7490,6 +7505,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _config: {fileID: 11400000, guid: 909fcc5fe24051146a1b89b794137ede, type: 2}
   _voiceCapacity: 16
+--- !u!114 &572380998
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 572380994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03f408acc3389db43a2aad1a50a8a16e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _config: {fileID: 11400000, guid: ed9595a68fe97f84188e53cace99862b, type: 2}
+  _clip: {fileID: 0}
 --- !u!1001 &590217377
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -8015,6 +8044,9 @@ GameObject:
   - component: {fileID: 610222223}
   - component: {fileID: 610222222}
   - component: {fileID: 610222221}
+  - component: {fileID: 610222224}
+  - component: {fileID: 610222226}
+  - component: {fileID: 610222225}
   m_Layer: 0
   m_HasEditorInfo: 1
   m_Name: HUD
@@ -8090,6 +8122,42 @@ MonoBehaviour:
   _cardActiveColor: {r: 0.13, g: 0.17, b: 0.24, a: 0.95}
   _accentColor: {r: 0.45, g: 0.85, b: 1, a: 1}
   _textColor: {r: 0.92, g: 0.94, b: 0.97, a: 1}
+--- !u!114 &610222224
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 610222219}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 137a35676723f34409d7a70cb116ea7b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &610222225
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 610222219}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5386b9eb31ab8747af07b58ba02f8cf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &610222226
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 610222219}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7bc4d5fc737cb44a875a20b2980c155, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1001 &616317437
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -12320,7 +12388,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 963194225}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 1, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -12670,9 +12738,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _target: {fileID: 0}
-  _ringColor: {r: 1, g: 0.34, b: 0.16, a: 0.88}
+  _ringColor: {r: 1, g: 0.14, b: 0.24, a: 0.95}
   _ringRadius: 1.05
-  _ringWidth: 0.12
+  _ringWidth: 0.17
   _groundOffset: 0.05
 --- !u!114 &985519650
 MonoBehaviour:
@@ -25230,7 +25298,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1974896063}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -22, y: 0, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -25263,6 +25331,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1975257790}
   - component: {fileID: 1975257791}
+  - component: {fileID: 1975257792}
   m_Layer: 0
   m_HasEditorInfo: 1
   m_Name: LevelFlowController
@@ -25301,6 +25370,18 @@ MonoBehaviour:
   _extractionZone: {fileID: 1687984725}
   _target: {fileID: 985519650}
   _input: {fileID: 0}
+--- !u!114 &1975257792
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1975257789}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed156f246e9d9cd49a379dd6f6ecedec, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1001 &1982567040
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -28,9 +28,9 @@ namespace RTT.Presentation
         private Transform _target;
 
         [Header("脚下光圈")]
-        [SerializeField] private Color _ringColor = new Color(1f, 0.34f, 0.16f, 0.88f);
+        [SerializeField] private Color _ringColor = new Color(1f, 0.14f, 0.24f, 0.95f);
         [SerializeField, Min(0.1f)] private float _ringRadius = 1.05f;
-        [SerializeField, Min(0.01f)] private float _ringWidth = 0.12f;
+        [SerializeField, Min(0.01f)] private float _ringWidth = 0.17f;
         [SerializeField] private float _groundOffset = 0.05f;
 
         private LineRenderer _ring;
@@ -61,6 +61,7 @@ namespace RTT.Presentation
 
         private void OnDisable()
         {
+            SetVisible(false);
             _objectiveSubscription.Dispose();
             _endedSubscription.Dispose();
         }
