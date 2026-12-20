@@ -458,4 +458,21 @@ Level_Courtyard (空物体, 位置 0,0,0)
 - 高度不按原模型的 4.15/4.5m 而是压到 **3.0m**：45° 镜头下墙高每多 1m 就多遮住身后 1m 地面，4.15m 会把 3.4m 宽的走廊整条遮死。
 - 当前产出：28 段 → 86 个模组 + 56 根转角柱（转角柱数量随墙体连接关系变化，门洞两侧才会出现）。
 
+### 地面美术（template-floor 套件，已落地）
+
+外墙内侧净空 48×36m（X −28~20，Z −18~18）正好是 **12 列 × 9 行** 的 4m 模组，
+全部换 `Art/3d/Scene/template-floor*.fbx`，挂在 `Environment/Floor`（父级 Y = +0.02，避免与 `Ground` 白盒面 Z-fighting）：
+
+| 用途 | 部件 | 数量 | 说明 |
+|---|---|---|---|
+| 基底 | `template-floor`（4×4 平面，Y=0） | 68 | 铺满其余格位 |
+| 石板簇 | `template-floor-detail` / `template-floor-detail-a`（4×4，凸起 0.1m） | 19 / 21 | 4 区中心各一块 2×2 广场、两条南北走廊 + 两条东西门洞走廊、每区 4 块散点；按 (列+行) 奇偶交替两种变体，并按格位做 90° 旋转 |
+
+**为什么不动 NavMesh**：
+- 模组整棵子树放 **Default(0) 层**、**无任何 Collider**，不挂 `Ground` 下面（`Ground` 有非均匀缩放 5.4×1×4.2，挂子物体会被拉扁）。
+- `NavMeshSurface`（在 `Ground` 上）`layerMask = Ground|Obstacle(72)` + `useGeometry = RenderMeshes`，Default 层不进烘焙；即使以后重烘也是零影响。
+- `Ground` 本身的 MeshRenderer / MeshCollider / NavMeshSurface / 层(3) / Transform 全部原样保留（`GroundClickMask` 点地、技能射线命中 `Ground` 平面不变）。
+- `Ground` 的 MeshRenderer 材质从 `WhiteBox` 换成 `Materials/FloorBackdrop.mat`（URP Lit，底色取基底贴图均值 `#BC7553`），只是让墙外那圈曝光的地面不露白边，与烘焙无关。
+- ⚠️ `Tools/RTT/关卡/2. 一键生成` / `3. 重建` 会清空 `Environment` 子物体，重跑后 `Floor` 会被删掉，需要手动补回（或后续把地面拼装做成独立菜单）。
+
 
